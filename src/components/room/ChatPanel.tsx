@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { useChat } from '@livekit/components-react';
+import { useCaptions } from '@/client/captions/CaptionProvider';
 import { Button } from '@/components/ui/Button';
 import { inputClass } from '@/components/ui/Field';
 import { LocalTime } from '@/components/LocalTime';
@@ -10,6 +11,7 @@ import { SidePanel } from './SidePanel';
 
 export function ChatPanel({ chat, onClose }: { chat: ReturnType<typeof useChat>; onClose: () => void }) {
   const { chatMessages, send, isSending } = chat;
+  const { speakers } = useCaptions();
   const [draft, setDraft] = useState('');
   const [error, setError] = useState('');
   const end = useRef<HTMLDivElement>(null);
@@ -40,7 +42,7 @@ export function ChatPanel({ chat, onClose }: { chat: ReturnType<typeof useChat>;
         {chatMessages.map((message) => (
           <div key={message.id}>
             <p className="flex items-baseline justify-between gap-3">
-              <span className="font-bold" style={{ color: speakerColor(message.from?.identity ?? '') }}>
+              <span className="font-bold" style={{ color: speakerColor(speakers, message.from?.identity ?? '') }}>
                 {message.from?.name || 'Participant'}
               </span>
               <span className="text-sm text-muted"><LocalTime value={message.timestamp} format="time" /></span>

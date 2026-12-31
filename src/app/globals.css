@@ -18,8 +18,8 @@
   /* One colour per speaker, as in broadcast subtitles. */
   --speaker-0: #7a5600;
   --speaker-1: #00607d;
-  --speaker-2: #12692a;
-  --speaker-3: #a3195f;
+  --speaker-2: #a3195f;
+  --speaker-3: #12692a;
   --speaker-4: #5a3bc4;
   --speaker-5: #9a4300;
 }
@@ -35,8 +35,8 @@
   --danger: #ff9aa5;
   --speaker-0: #ffd54a;
   --speaker-1: #6fe0ff;
-  --speaker-2: #8cf0a0;
-  --speaker-3: #ff9fd0;
+  --speaker-2: #ff9fd0;
+  --speaker-3: #8cf0a0;
   --speaker-4: #c9b8ff;
   --speaker-5: #ffb27a;
   color-scheme: dark;

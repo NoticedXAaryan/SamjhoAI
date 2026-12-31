@@ -38,6 +38,9 @@ interface Props {
   ending: boolean;
 }
 
+/** Phones and tablets cannot share their screen from a browser. */
+const canShareScreen = typeof navigator !== 'undefined' && Boolean(navigator.mediaDevices?.getDisplayMedia);
+
 export function ControlBar(props: Props) {
   const { isHost, captionsOn, onCaptionsChange, panel, onPanelChange, waitingCount, unreadMessages, onDeviceError } = props;
   const participants = useParticipants();
@@ -74,7 +77,7 @@ export function ControlBar(props: Props) {
   );
 
   return (
-    <footer className="flex shrink-0 items-center gap-1 overflow-x-auto border-t p-2 sm:justify-center">
+    <footer className="grid shrink-0 grid-cols-4 items-center gap-1 border-t p-2 sm:flex sm:justify-center">
       <Control
         label={isMicrophoneEnabled ? 'Mute' : 'Unmute'}
         off={!isMicrophoneEnabled}
@@ -94,37 +97,49 @@ export function ControlBar(props: Props) {
       <Control label="Captions" on={captionsOn} pressed={captionsOn} onClick={() => onCaptionsChange(!captionsOn)}>
         <Captions />
       </Control>
-      <Control
-        label={isScreenShareEnabled ? 'Stop sharing' : 'Share screen'}
-        on={isScreenShareEnabled}
-        disabled={busy === 'screen'}
-        onClick={() => void toggle('screen', () => localParticipant.setScreenShareEnabled(!isScreenShareEnabled))}
-      >
-        <MonitorUp />
-      </Control>
-      <span aria-hidden className="mx-1 h-10 border-l" />
+      {canShareScreen && (
+        <Control
+          label={isScreenShareEnabled ? 'Stop sharing' : 'Share screen'}
+          on={isScreenShareEnabled}
+          disabled={busy === 'screen'}
+          className="max-sm:hidden"
+          onClick={() => void toggle('screen', () => localParticipant.setScreenShareEnabled(!isScreenShareEnabled))}
+        >
+          <MonitorUp />
+        </Control>
+      )}
+      <Divider />
       {panelButton('transcript', 'Transcript', <ScrollText />)}
       {panelButton('chat', 'Chat', <MessageSquare />, unreadMessages)}
       {panelButton('people', `People (${participants.length})`, <Users />, waitingCount)}
       {panelButton('settings', 'Settings', <Settings />)}
-      <span aria-hidden className="mx-1 h-10 border-l" />
-      <Button variant="stop" onClick={props.onLeave}><PhoneOff aria-hidden />Leave</Button>
-      {isHost && (
-        <ConfirmDialog
-          title="End the meeting for everyone?"
-          description="Everyone is disconnected and nobody can rejoin. You can read the transcript afterwards."
-          confirmLabel="End meeting"
-          onConfirm={props.onEnd}
-        >
-          <Button variant="secondary" disabled={props.ending}>{props.ending ? 'Ending…' : 'End for all'}</Button>
-        </ConfirmDialog>
-      )}
+      <Divider />
+      <Button variant="stop" className="max-sm:h-14 max-sm:px-2" onClick={props.onLeave}><PhoneOff aria-hidden />Leave</Button>
+      {isHost && <EndForAll onEnd={props.onEnd} ending={props.ending} className="max-sm:hidden" />}
     </footer>
   );
 }
 
+function Divider() {
+  return <span aria-hidden className="mx-1 h-10 border-l max-lg:hidden" />;
+}
+
+/** In the control bar, or on phones, where that is full, in the People panel. */
+export function EndForAll({ onEnd, ending, className }: { onEnd: () => void; ending: boolean; className?: string }) {
+  return (
+    <ConfirmDialog
+      title="End the meeting for everyone?"
+      description="Everyone is disconnected and nobody can rejoin. You can read the transcript afterwards."
+      confirmLabel="End meeting"
+      onConfirm={onEnd}
+    >
+      <Button variant="secondary" disabled={ending} className={className}>{ending ? 'Ending…' : 'End for all'}</Button>
+    </ConfirmDialog>
+  );
+}
+
 /** Every control is labelled in text; an icon alone makes people guess. */
-function Control({ label, children, onClick, on, off, pressed, expanded, disabled, badge = 0 }: {
+function Control({ label, children, onClick, on, off, pressed, expanded, disabled, badge = 0, className }: {
   label: string;
   children: ReactNode;
   onClick: () => void;
@@ -134,6 +149,7 @@ function Control({ label, children, onClick, on, off, pressed, expanded, disable
   expanded?: boolean;
   disabled?: boolean;
   badge?: number;
+  className?: string;
 }) {
   return (
     <button
@@ -143,9 +159,10 @@ function Control({ label, children, onClick, on, off, pressed, expanded, disable
       aria-pressed={pressed}
       aria-expanded={expanded}
       className={cn(
-        'relative flex min-h-14 min-w-18 shrink-0 flex-col items-center justify-center gap-1 rounded-lg px-2 text-sm hover:bg-raised disabled:opacity-50 [&_svg]:size-6',
+        'relative flex min-h-14 shrink-0 sm:min-w-18 flex-col items-center justify-center gap-1 rounded-lg px-2 text-sm hover:bg-raised disabled:opacity-50 [&_svg]:size-6',
         on && 'bg-accent text-accent-ink hover:bg-accent',
         off && 'text-danger',
+        className,
       )}
     >
       {children}

@@ -1,6 +1,6 @@
 import { Hand } from 'lucide-react';
 import type { TranscriptLine } from '@/shared/types';
-import { speakerColor } from '@/shared/speaker-color';
+import { addSpeaker, speakerColor } from '@/shared/speaker-color';
 import { LocalTime } from './LocalTime';
 
 const SAME_TURN_MS = 60_000;
@@ -16,13 +16,20 @@ export function groupTurns<T extends TranscriptLine>(lines: T[]): T[][] {
   return turns;
 }
 
-export function TranscriptLines({ lines }: { lines: TranscriptLine[] }) {
+interface Props {
+  lines: TranscriptLine[];
+  /** Ids in the order people first spoke. Taken from the lines when they are the whole meeting. */
+  speakers?: string[];
+}
+
+export function TranscriptLines({ lines, speakers }: Props) {
+  const order = speakers ?? lines.reduce<string[]>((ids, line) => addSpeaker(ids, line.userId), []);
   return (
     <ol className="space-y-4">
       {groupTurns(lines).map((turn, index) => (
         <li key={index}>
           <p className="flex items-baseline justify-between gap-3">
-            <span className="font-bold" style={{ color: speakerColor(turn[0].userId) }}>{turn[0].userName}</span>
+            <span className="font-bold" style={{ color: speakerColor(order, turn[0].userId) }}>{turn[0].userName}</span>
             <span className="text-sm text-muted"><LocalTime value={turn[0].timestamp} format="time" /></span>
           </p>
           {turn.map((line, lineIndex) => (

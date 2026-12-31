@@ -1,109 +1,28 @@
-# Dependencies
+# Dependencies and build output
 node_modules/
-
-# Build output
-dist/
 .next/
-out/
+next-env.d.ts
+*.tsbuildinfo
 
-# Environment variables — NEVER commit these
-.env
-.env.local
-.env.*.local
+# Copied from @mediapipe/tasks-vision on install
+/public/mediapipe/vision_wasm_*
 
-# Prisma generated client
-prisma/generated/
+# Secrets: only the examples are committed
+.env*
+!.env*.example
 
-# Database files (SQLite if used locally)
-*.db
-*.db-journal
-
-# OS
-.DS_Store
-Thumbs.db
-
-# Editor
-.vscode/
-.idea/
-*.swp
-*.swo
-
-# Logs
-*.log
-npm-debug.log*
-
-# Test coverage
-coverage/
-
-# Temporary
-.tmp/
-tmp/
-
-# Neon CLI config
-.neon/
-
-# IDE / AI tools
-.claude/
-.antigravity/
-.gemini/
-.cursor/
-.vercel/
-.agents/
-.adal/
-.aider-desk/
-.augment/
-.bob/
-.codeartsdoer/
-.codebuddy/
-.codemaker/
-.codestudio/
-.commandcode/
-.continue/
-.cortex/
-.crush/
-.devin/
-.factory/
-.forge/
-.goose/
-.iflow/
-.junie/
-.kilocode/
-.kiro/
-.kode/
-.mcpjam/
-.mux/
-.neovate/
-.openhands/
-.pi/
-.pochi/
-.qoder/
-.qwen/
-.roo/
-.rovodev/
-.tabnine/
-.trae/
-.vibe/
-.windsurf/
-.zencoder/
-
-# wrangler files (removed but ignore just in case)
-.wrangler
-.dev.vars*
-!.dev.vars.example
-!.env.example
-!.env.self-hosted.example
-
-# Local TS build cache
-tsconfig.tsbuildinfo
-
-# Archived experiments / legacy
-archive/
-
-# Cursor skills / generated metadata
-skills/
-skills-lock.json
-.codebase-memory/
-
-# Playwright
+# Tests
 /test-results/
 /playwright-report/
+/coverage/
+
+# Local tools: every hidden folder except the shared ones
+/.*/
+!/.github/
+/archive/
+/skills/
+/skills-lock.json
+/tmp/
+.DS_Store
+Thumbs.db
+*.log

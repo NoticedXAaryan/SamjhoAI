@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Switch } from '@/components/ui/Switch';
 import type { ParticipantRole, WaitingPerson } from '@/shared/types';
+import { EndForAll } from './ControlBar';
 import { SidePanel } from './SidePanel';
 
 function roleLabel(participant: Participant) {
@@ -33,7 +34,14 @@ export function KnockActions({ person, host }: { person: WaitingPerson; host: Ho
   );
 }
 
-export function PeoplePanel({ host, onClose }: { host: HostControls; onClose: () => void }) {
+interface Props {
+  host: HostControls;
+  onClose: () => void;
+  onEnd: () => void;
+  ending: boolean;
+}
+
+export function PeoplePanel({ host, onClose, onEnd, ending }: Props) {
   const participants = useParticipants();
   const { lobby, act, error } = host;
 
@@ -54,6 +62,7 @@ export function PeoplePanel({ host, onClose }: { host: HostControls; onClose: ()
               checked={lobby.locked}
               onChange={(locked) => void act({ action: 'settings', locked })}
             />
+            <EndForAll onEnd={onEnd} ending={ending} className="w-full sm:hidden" />
             {error && <p role="alert" className="text-danger">{error}</p>}
           </div>
         )}

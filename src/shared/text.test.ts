@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { groupTurns } from '@/components/TranscriptLines';
 import { parseRoomLink } from './room-link';
 import { safeNextPath } from './safe-path';
+import { addSpeaker, speakerColor } from './speaker-color';
 import { transcriptToText } from './transcript-text';
 import type { TranscriptLine } from './types';
 
@@ -31,6 +32,21 @@ describe('safeNextPath', () => {
     for (const value of [undefined, ['/a'], 'https://evil.example', '//evil.example', '/\\evil.example', '/\t/evil.example']) {
       expect(safeNextPath(value)).toBe('/dashboard');
     }
+  });
+});
+
+describe('speakerColor', () => {
+  it('gives the first six speakers six different colours, whoever they are', () => {
+    const speakers = ['a', 'b', 'a', 'c', 'd', 'b', 'e', 'f'].reduce<string[]>(addSpeaker, []);
+    expect(new Set(speakers.map((id) => speakerColor(speakers, id))).size).toBe(6);
+  });
+
+  it('keeps each colour when someone new speaks', () => {
+    expect(speakerColor(['a', 'b'], 'b')).toBe(speakerColor(['a', 'b', 'c'], 'b'));
+  });
+
+  it('leaves people who have not spoken uncoloured', () => {
+    expect(speakerColor(['a'], 'z')).toBe('inherit');
   });
 });
 

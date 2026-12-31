@@ -57,8 +57,14 @@ test('a guest is let in, reads the host, and the host keeps the transcript', asy
   });
 
   await test.step('ending saves what was said last', async () => {
+    // Unmuted again, so both speakers are on screen together.
+    await host.getByRole('button', { name: 'Unmute' }).click();
+    await expect(host.getByText('Your speech is being captioned for Asha.')).toBeVisible();
+    await host.evaluate(() => window.fakeSpeech.say('Any questions?', true));
     await guest.evaluate(() => window.fakeSpeech.say('See you there.', true));
     await expect(captions).toContainText('Asha: See you there.');
+    const colorOf = (name: string) => captions.getByText(`${name}:`).first().evaluate((element) => getComputedStyle(element).color);
+    expect(await colorOf('Asha')).not.toBe(await colorOf('Hari'));
     await host.getByRole('button', { name: 'End for all' }).click();
     await host.getByRole('button', { name: 'End meeting' }).click();
     await expect(guest.getByText('The host ended this meeting.')).toBeVisible();
@@ -128,4 +134,25 @@ test('the API refuses people who have not been let in', async ({ browser }) => {
 
   await signUp(guest, 'Mallory');
   expect(await post(`${api}/host`, { action: 'settings', waitingRoom: false })).toBe(403);
+});
+
+test('the hand-sign engine starts', async ({ browser }) => {
+  const host = await newPerson(browser);
+  await startMeeting(host, { title: 'Signs', waitingRoom: false });
+  await host.getByRole('button', { name: 'Settings' }).click();
+  await host.getByRole('switch', { name: 'Recognise hand signs' }).click();
+  await expect(host.getByText('Loading hand signs…')).toBeVisible();
+  await expect(host.getByText('Loading hand signs…')).toBeHidden({ timeout: 40_000 });
+  await expect(host.getByText('Hand signs could not start')).toBeHidden();
+});
+
+test('on a phone, every control is on screen', async ({ browser }) => {
+  const host = await newPerson(browser);
+  await host.setViewportSize({ width: 360, height: 700 });
+  await startMeeting(host, { title: 'On the bus', waitingRoom: false });
+  for (const name of ['Mute', 'Stop video', 'Captions', 'Transcript', 'Chat', 'People (1)', 'Settings', 'Leave']) {
+    await expect(host.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 });
+  }
+  await host.getByRole('button', { name: 'People (1)' }).click();
+  await expect(host.getByRole('button', { name: 'End for all' })).toBeInViewport({ ratio: 1 });
 });

@@ -1,46 +1,61 @@
-name: CI / Deploy
+name: CI
 
 on:
   push:
-    branches: [master, main]
+    branches: [master]
   pull_request:
-    branches: [master, main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  test:
+  check:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
-          cache: 'npm'
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm audit --omit=dev --audit-level=high
 
-      - name: Use the npm version declared by the repository
-        run: corepack enable && corepack prepare npm@10.9.8 --activate && corepack npm --version
+  meetings:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: cp .env.example .env.local
+      - run: npm run services
+      - run: npm run migrate
+      - run: npm run build
+      - run: npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: playwright-report
 
-      - run: corepack npm ci
-
-      - name: Lint
-        run: corepack npm run lint
-
-      - name: Type check
-        run: corepack npm run typecheck
-
-      - name: Unit tests with coverage
-        run: corepack npm exec vitest run --coverage
-
-      - name: Build
-        run: corepack npm run build
-        env:
-          BETTER_AUTH_SECRET: ci-only-secret-0123456789abcdef0123456789abcdef
-          GUEST_SESSION_SECRET: ci-only-guest-secret-0123456789abcdef0123456789
-          BETTER_AUTH_URL: http://localhost:3000
-          LIVEKIT_API_KEY: ci-key
-          LIVEKIT_API_SECRET: ci-only-livekit-secret-0123456789abcdef
-          NEXT_PUBLIC_LIVEKIT_URL: ws://localhost:7880
-          LIVEKIT_URL: http://localhost:7880
-          DATABASE_URL: postgresql://user:password@localhost:5432/samjho
-
-
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: >
+          docker build .
+          --build-arg BETTER_AUTH_URL=https://meet.example.com
+          --build-arg NEXT_PUBLIC_LIVEKIT_URL=wss://livekit.example.com

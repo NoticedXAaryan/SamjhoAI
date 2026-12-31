@@ -9,7 +9,7 @@ const NEAR_BOTTOM_PX = 80;
 
 /** Everything said since this person joined, for when you looked away. */
 export function TranscriptPanel({ onClose }: { onClose: () => void }) {
-  const { lines } = useCaptions();
+  const { lines, speakers } = useCaptions();
   const scroller = useRef<HTMLDivElement>(null);
   const following = useRef(true);
 
@@ -32,7 +32,7 @@ export function TranscriptPanel({ onClose }: { onClose: () => void }) {
       >
         {lines.length === 0
           ? <p className="text-muted">Nothing has been captioned since you joined. Turn on captions to start.</p>
-          : <TranscriptLines lines={lines} />}
+          : <TranscriptLines lines={lines} speakers={speakers} />}
       </div>
     </SidePanel>
   );

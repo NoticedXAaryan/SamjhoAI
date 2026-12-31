@@ -6,6 +6,7 @@ RUN apt-get update && apt-get install --yes --no-install-recommends openssl \
 RUN npm install --global npm@10.9.8
 COPY package.json package-lock.json ./
 COPY prisma ./prisma
+COPY scripts ./scripts
 RUN npm ci --no-audit --no-fund
 
 FROM dependencies AS builder
@@ -28,18 +29,15 @@ ENV NODE_ENV=production \
 RUN groupadd --system --gid 1001 nodejs && useradd --system --uid 1001 --gid nodejs nextjs
 RUN apt-get update && apt-get install --yes --no-install-recommends openssl \
     && rm -rf /var/lib/apt/lists/*
-RUN npm install --global npm@10.9.8
-COPY package.json package-lock.json ./
-COPY prisma ./prisma
-RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
-COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
-COPY --from=builder --chown=nextjs:nodejs /app/public ./public
-RUN chown -R nextjs:nodejs /app/node_modules /app/prisma
+# The Prisma CLI, which applies migrations when the container starts.
+COPY --from=dependencies /app/node_modules/prisma ./node_modules/prisma
+COPY --from=dependencies /app/node_modules/@prisma ./node_modules/@prisma
+COPY prisma ./prisma
 
 USER nextjs
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:3000/health/ready').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"
 
-CMD ["sh", "-c", "./node_modules/.bin/prisma migrate deploy && exec node server.js"]
+CMD ["sh", "-c", "node node_modules/prisma/build/index.js migrate deploy && exec node server.js"]

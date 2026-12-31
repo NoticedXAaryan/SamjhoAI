@@ -1,0 +1,41 @@
+# PostgreSQL and LiveKit for local development and tests: npm run services
+name: samjho-dev
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: samjho
+      POSTGRES_USER: samjho
+      POSTGRES_PASSWORD: samjho
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: ["postgres-data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "samjho"]
+      interval: 1s
+      retries: 30
+
+  livekit:
+    image: livekit/livekit-server:v1.12.0
+    command: ["--config", "/etc/livekit.yaml"]
+    ports:
+      - "127.0.0.1:7880:7880"
+      - "127.0.0.1:7881:7881"
+      - "127.0.0.1:7882:7882/udp"
+    configs:
+      - source: livekit
+        target: /etc/livekit.yaml
+
+volumes:
+  postgres-data:
+
+configs:
+  livekit:
+    content: |
+      port: 7880
+      rtc:
+        tcp_port: 7881
+        udp_port: 7882
+        node_ip: 127.0.0.1
+      keys:
+        devkey: local-only-livekit-secret-not-for-deployment

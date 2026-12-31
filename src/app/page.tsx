@@ -20,8 +20,8 @@ export default function HomePage() {
         <section className="pt-10 pb-8 sm:pt-20">
           <h1 className="text-5xl font-bold tracking-tight sm:text-7xl">Meetings you can read</h1>
           <p className="mt-5 max-w-2xl text-xl">
-            Samjho is video calling built around captions. When one person needs them, everyone who speaks is captioned,
-            and nobody has to ask twice.
+            Samjho is video calling built around captions. When one person turns them on, everyone who speaks is
+            captioned for them.
           </p>
           <div className="mt-7 flex flex-wrap gap-3">
             <Link href="/sign-up" className={buttonClass({ size: 'lg' })}>Start a meeting</Link>
@@ -32,24 +32,23 @@ export default function HomePage() {
         <CaptionDemo />
 
         <Topic title="Captions that work for the person reading them">
-          <Point title="Turning them on turns everyone on">
-            Other apps caption whoever set it up. Here, your captions button asks every microphone in the room, and tells
-            each person who it is for.
+          <Point title="One button captions the whole room">
+            Turn captions on and everyone who speaks is captioned for you. They see who it is for, and set nothing up.
           </Point>
           <Point title="Never over a face or hands">
-            Captions have their own space beside the video, so you can lip-read, follow signing and read at once.
+            Captions have their own space outside the video, so you can lip-read, follow signing and read at once.
           </Point>
           <Point title="A colour for each speaker">
             As in broadcast subtitles, you can see who is talking without looking for a name. Text goes up to 36 pixels.
           </Point>
           <Point title="Look away and scroll back">
-            The running transcript keeps everything said since you joined. Hosts can download it afterwards.
+            The running transcript keeps everything captioned since you joined. Hosts can download it afterwards.
           </Point>
         </Topic>
 
         <Topic title="Control for the host">
           <Point title="Waiting room">Let people in one at a time, or turn it off for an open door.</Point>
-          <Point title="Lock, mute and remove">Close the meeting to newcomers. Somebody you remove cannot walk back in.</Point>
+          <Point title="Lock, mute and remove">Close the meeting to newcomers, silence a noisy microphone, or take somebody out.</Point>
           <Point title="Your server">Accounts, transcripts and video all run on infrastructure you host.</Point>
         </Topic>
 

@@ -8,15 +8,15 @@ import type { RoomPreferences } from '@/client/room/preferences';
 import { cn } from '@/shared/cn';
 import { speakerColor } from '@/shared/speaker-color';
 
-const sizeClass = { md: 'text-xl', lg: 'text-3xl', xl: 'text-4xl' } as const;
-const heightClass = { md: 'h-32', lg: 'h-44', xl: 'h-56' } as const;
+const sizeClass = { md: 'text-2xl', lg: 'text-3xl', xl: 'text-4xl' } as const;
+const heightClass = { md: 'h-36', lg: 'h-44', xl: 'h-56' } as const;
 
 /**
  * Captions get their own band next to the video, never on top of it: covering a
  * face or hands would hide exactly what a lip-reader or signer is watching.
  */
 export function CaptionBand({ size }: { size: RoomPreferences['captionSize'] }) {
-  const { lines } = useCaptions();
+  const { lines, speakers } = useCaptions();
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
@@ -35,7 +35,7 @@ export function CaptionBand({ size }: { size: RoomPreferences['captionSize'] }) 
         {visible.length === 0 && <p className="text-lg text-muted">Captions appear here when someone speaks.</p>}
         {visible.map((line) => (
           <p key={`${line.userId}:${line.id}`} lang={line.language}>
-            <span className="font-bold" style={{ color: speakerColor(line.userId) }}>{line.userName}: </span>
+            <span className="font-bold" style={{ color: speakerColor(speakers, line.userId) }}>{line.userName}: </span>
             {line.type === 'gesture' && <Hand aria-label="Hand sign" className="mr-1 inline size-[1em]" />}
             {line.content}
           </p>

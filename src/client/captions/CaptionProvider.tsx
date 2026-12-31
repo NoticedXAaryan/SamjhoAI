@@ -12,6 +12,7 @@ import {
 } from 'react';
 import { useRoomContext } from '@livekit/components-react';
 import { ConnectionState, RoomEvent, type RemoteParticipant } from 'livekit-client';
+import { addSpeaker } from '@/shared/speaker-color';
 import type { CaptionPacket, IdentifiedLine } from '@/shared/types';
 import { addToFeed, type FeedLine } from './feed';
 import { TranscriptQueue, type SaveResult, type SaveStatus } from './transcript-queue';
@@ -32,6 +33,8 @@ type NewCaption = Pick<CaptionPacket, 'id' | 'type' | 'content' | 'language' | '
 
 interface CaptionContextValue {
   lines: FeedLine[];
+  /** Ids of everyone captioned so far, in the order they first spoke. */
+  speakers: string[];
   /** Names of the other people who currently rely on captions. */
   neededBy: string[];
   saveStatus: SaveStatus;
@@ -72,6 +75,7 @@ interface Props {
 export function CaptionProvider({ roomName, userId, userName, reading, children }: Props) {
   const room = useRoomContext();
   const [lines, setLines] = useState<FeedLine[]>([]);
+  const [speakers, setSpeakers] = useState<string[]>([]);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('ok');
   const [neededBy, setNeededBy] = useState<string[]>([]);
   const queue = useRef<TranscriptQueue | null>(null);
@@ -86,6 +90,11 @@ export function CaptionProvider({ roomName, userId, userName, reading, children 
       flush();
     };
   }, [roomName]);
+
+  const show = useCallback((caption: CaptionPacket) => {
+    setLines((current) => addToFeed(current, caption, Date.now()));
+    setSpeakers((current) => addSpeaker(current, caption.userId));
+  }, []);
 
   // Receive captions, and track who needs them.
   useEffect(() => {
@@ -102,7 +111,7 @@ export function CaptionProvider({ roomName, userId, userName, reading, children 
       if (topic === CAPTION_TOPIC) {
         const caption = parseCaption(payload);
         // Attribute the line to the authenticated sender, never to what the packet claims.
-        if (caption) setLines((current) => addToFeed(current, { ...caption, userId: sender.identity, userName: name }, Date.now()));
+        if (caption) show({ ...caption, userId: sender.identity, userName: name });
       } else if (topic === CAPTION_NEED_TOPIC) {
         if (parseCaptionNeed(payload)) needs.set(sender.identity, { name, until: Date.now() + NEED_EXPIRES_MS });
         else needs.delete(sender.identity);
@@ -121,7 +130,7 @@ export function CaptionProvider({ roomName, userId, userName, reading, children 
       room.off(RoomEvent.ParticipantDisconnected, onLeft);
       clearInterval(timer);
     };
-  }, [room]);
+  }, [room, show]);
 
   // Tell the room that this person is reading captions.
   useEffect(() => {
@@ -142,20 +151,20 @@ export function CaptionProvider({ roomName, userId, userName, reading, children 
 
   const publish = useCallback((caption: NewCaption) => {
     const packet: CaptionPacket = { ...caption, userId, userName, timestamp: Date.now() };
-    setLines((current) => addToFeed(current, packet, Date.now()));
+    show(packet);
     // A dropped live packet is not retried: finished lines are still saved below.
     void sendCaption(room, packet).catch(() => {});
     if (packet.final) {
       const { final: _final, ...line } = packet;
       queue.current?.add(line);
     }
-  }, [room, userId, userName]);
+  }, [room, show, userId, userName]);
 
   const flush = useCallback(async () => queue.current?.flush(), []);
 
   const value = useMemo(
-    () => ({ lines, neededBy, saveStatus, publish, flush }),
-    [flush, lines, neededBy, publish, saveStatus],
+    () => ({ lines, speakers, neededBy, saveStatus, publish, flush }),
+    [flush, lines, neededBy, publish, saveStatus, speakers],
   );
   return <CaptionContext value={value}>{children}</CaptionContext>;
 }

@@ -213,7 +213,7 @@ function RoomContent({ roomName, access, preferences, onPreferencesChange, probl
           </div>
           {preferences.captionPosition === 'bottom' && captionBand}
         </main>
-        {panel === 'people' && <PeoplePanel host={host} onClose={closePanel} />}
+        {panel === 'people' && <PeoplePanel host={host} onClose={closePanel} onEnd={() => void end()} ending={ending} />}
         {panel === 'chat' && <ChatPanel chat={chat} onClose={closePanel} />}
         {panel === 'transcript' && <TranscriptPanel onClose={closePanel} />}
         {panel === 'settings' && (

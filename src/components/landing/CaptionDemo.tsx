@@ -5,7 +5,7 @@ const WORD_MS = 260;
 const script = [
   { speaker: 'Meera', color: 'var(--speaker-0)', text: 'The venue confirmed this morning, so we can open on Thursday.' },
   { speaker: 'Arjun', color: 'var(--speaker-1)', text: 'Thursday works. I will tell the printers after this call.' },
-  { speaker: 'Sana', color: 'var(--speaker-3)', text: 'Yes', sign: true },
+  { speaker: 'Sana', color: 'var(--speaker-2)', text: 'Yes', sign: true },
   { speaker: 'Meera', color: 'var(--speaker-0)', text: 'Great. Sana, can you send the seating plan today?' },
 ].map((line, index, all) => ({
   ...line,
