@@ -1,118 +1,98 @@
-'use client';
+import Link from 'next/link';
+import { redirect } from 'next/navigation';
+import type { ReactNode } from 'react';
+import { BrandLogo } from '@/components/brand/BrandLogo';
+import { EndMeetingButton } from '@/components/dashboard/EndMeetingButton';
+import { JoinForm } from '@/components/dashboard/JoinForm';
+import { NewMeeting } from '@/components/dashboard/NewMeeting';
+import { SignOutButton } from '@/components/dashboard/SignOutButton';
+import { LocalTime } from '@/components/LocalTime';
+import { buttonClass } from '@/components/ui/Button';
+import { CopyLinkButton } from '@/components/ui/CopyLinkButton';
+import { getSession } from '@/server/auth';
+import { listMeetings } from '@/server/meetings';
 
-import { useEffect, useState } from 'react';
-import { useSession } from '@/lib/auth-client';
-import { Calendar } from 'lucide-react';
-import { DashboardHeader } from '@/features/meetings/components/DashboardHeader';
-import { HeroCard } from '@/features/meetings/components/HeroCard';
-import { MeetingCard } from '@/features/meetings/components/MeetingCard';
-import { MeetingCardSkeleton } from '@/features/meetings/components/MeetingCardSkeleton';
-import { PastMeetingRow } from '@/features/meetings/components/PastMeetingRow';
-import { getUpcomingMeetings, getPastMeetings } from '@/features/meetings/meetings.actions';
-import type { Meeting } from '@/features/meetings/meetings.types';
+export const metadata = { title: 'Your meetings' };
 
-export default function DashboardPage() {
-  const { data: session, isPending } = useSession();
-  const [upcoming, setUpcoming] = useState<Meeting[]>([]);
-  const [past, setPast] = useState<Meeting[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState('');
-  const [reloadKey, setReloadKey] = useState(0);
-
-  useEffect(() => {
-    if (isPending || !session?.user) return;
-    let cancelled = false;
-    (async () => {
-      try {
-        setLoading(true);
-        setLoadError('');
-        const [up, pa] = await Promise.all([getUpcomingMeetings(), getPastMeetings()]);
-        if (cancelled) return;
-        setUpcoming(up);
-        setPast(pa);
-      } catch (error) {
-        if (cancelled) return;
-        setUpcoming([]);
-        setPast([]);
-        setLoadError(error instanceof Error ? error.message : 'Meetings could not be loaded.');
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [isPending, session, reloadKey]);
-
-  if (isPending) {
-    return (
-      <main className="min-h-screen bg-[#050507] text-white flex items-center justify-center px-4">
-        <div className="rounded-3xl border border-white/10 bg-black/60 p-8 text-center shadow-lg shadow-cyan-500/10">
-          <p className="text-sm text-white/70">Loading your dashboard...</p>
-        </div>
-      </main>
-    );
-  }
+export default async function DashboardPage() {
+  const session = await getSession();
+  if (!session) redirect('/sign-in');
+  const { open, past } = await listMeetings(session.user.id);
 
   return (
-    <main className="min-h-screen bg-[#050507] text-white">
-      <DashboardHeader />
+    <div className="mx-auto max-w-4xl px-4 sm:px-8">
+      <header className="flex items-center justify-between gap-4 border-b py-4">
+        <Link href="/" aria-label="Samjho home"><BrandLogo /></Link>
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="truncate text-muted">{session.user.name}</span>
+          <SignOutButton />
+        </div>
+      </header>
 
-      <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6 space-y-10">
-        <HeroCard />
+      <main className="space-y-12 py-10">
+        <h1 className="text-4xl font-bold">Your meetings</h1>
+        <div className="grid gap-8 md:grid-cols-2">
+          <NewMeeting />
+          <JoinForm />
+        </div>
 
-        {loadError && (
-          <div role="alert" className="flex flex-col gap-3 rounded-2xl border border-red-400/30 bg-red-500/10 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-sm text-red-100">{loadError}</p>
-            <button
-              type="button"
-              className="rounded-full bg-white px-4 py-2 text-sm font-semibold text-black"
-              onClick={() => setReloadKey((value) => value + 1)}
+        <MeetingList title="Open" empty="No open meetings. Start one above, or schedule one for later.">
+          {open.map((meeting) => (
+            <MeetingRow
+              key={meeting.id}
+              title={meeting.title}
+              detail={<>{meeting.status === 'active' ? 'Started' : 'Starts'} <LocalTime value={meeting.startsAt.getTime()} format="dateTime" /></>}
             >
-              Try again
-            </button>
-          </div>
-        )}
+              <CopyLinkButton roomName={meeting.roomName} />
+              <EndMeetingButton roomName={meeting.roomName} title={meeting.title} started={meeting.status === 'active'} />
+              <Link href={`/meeting/${meeting.roomName}`} className={buttonClass({ size: 'sm' })}>
+                Join<span className="sr-only"> {meeting.title}</span>
+              </Link>
+            </MeetingRow>
+          ))}
+        </MeetingList>
 
-        {/* Upcoming Meetings */}
-        <section>
-          <h2 className="text-lg font-semibold flex items-center gap-2 mb-4">
-            <Calendar className="h-5 w-5 text-white/50" />
-            Upcoming Meetings
-          </h2>
-          {loading ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              <MeetingCardSkeleton />
-              <MeetingCardSkeleton />
-              <MeetingCardSkeleton />
-            </div>
-          ) : upcoming.length > 0 ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {upcoming.map((m) => (
-                <MeetingCard key={m.id} meeting={m} />
-              ))}
-            </div>
-          ) : (
-            <div className="rounded-2xl border border-white/5 bg-black/30 py-12 text-center">
-              <Calendar className="mx-auto mb-3 h-10 w-10 text-white/20" />
-              <p className="text-sm text-white/40">No upcoming meetings</p>
-              <p className="text-xs text-white/25 mt-1">Start a new meeting from the hero card above</p>
-            </div>
-          )}
-        </section>
+        <MeetingList title="Past" empty="Meetings you end appear here with their transcripts.">
+          {past.map((meeting) => (
+            <MeetingRow
+              key={meeting.id}
+              title={meeting.title}
+              detail={<>Ended <LocalTime value={(meeting.endedAt ?? meeting.startsAt).getTime()} format="dateTime" /></>}
+            >
+              {meeting._count.transcripts > 0
+                ? (
+                  <Link href={`/meeting/${meeting.roomName}/transcript`} className={buttonClass({ size: 'sm', variant: 'secondary' })}>
+                    Read transcript<span className="sr-only"> of {meeting.title}</span>
+                  </Link>
+                )
+                : <span className="text-muted">No captions were used</span>}
+            </MeetingRow>
+          ))}
+        </MeetingList>
+      </main>
+    </div>
+  );
+}
 
-        {/* Past Meetings */}
-        {past.length > 0 && (
-          <section>
-            <h2 className="text-lg font-semibold mb-4">Past Meetings</h2>
-            <div className="space-y-2">
-              {past.map((m) => (
-                <PastMeetingRow key={m.id} meeting={m} />
-              ))}
-            </div>
-          </section>
-        )}
+function MeetingList({ title, empty, children }: { title: string; empty: string; children: ReactNode[] }) {
+  return (
+    <section>
+      <h2 className="text-2xl font-bold">{title}</h2>
+      {children.length === 0
+        ? <p className="mt-3 text-muted">{empty}</p>
+        : <ul className="mt-3 divide-y border-y">{children}</ul>}
+    </section>
+  );
+}
+
+function MeetingRow({ title, detail, children }: { title: string; detail: ReactNode; children: ReactNode }) {
+  return (
+    <li className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 py-4">
+      <div className="min-w-0">
+        <p className="truncate text-lg font-semibold">{title}</p>
+        <p className="text-muted">{detail}</p>
       </div>
-    </main>
+      <div className="flex flex-wrap items-center gap-2">{children}</div>
+    </li>
   );
 }

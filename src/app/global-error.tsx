@@ -1,22 +1,15 @@
 'use client';
 
-export default function GlobalError({
-  error,
-  reset,
-}: {
-  error: Error & { digest?: string };
-  reset: () => void;
-}) {
+import './globals.css';
+
+export default function GlobalError({ reset }: { error: Error; reset: () => void }) {
   return (
     <html lang="en">
-      <body>
-        <div className="flex min-h-screen flex-col items-center justify-center bg-slate-950 text-white">
-          <h2 className="mb-4 text-2xl font-bold">Something went wrong!</h2>
-          <p className="mb-6 text-slate-300">{error.message}</p>
-          <button
-            onClick={() => reset()}
-            className="rounded-full bg-white px-6 py-2 font-medium text-black transition-colors hover:bg-slate-200"
-          >
+      <body className="grid min-h-dvh place-content-center px-6">
+        <div className="max-w-lg space-y-4">
+          <h1 className="text-3xl font-bold">Something broke on our side</h1>
+          <p>Your meetings and transcripts are not affected.</p>
+          <button type="button" onClick={reset} className="min-h-11 rounded-lg bg-accent px-4 font-semibold text-accent-ink">
             Try again
           </button>
         </div>

@@ -103,3 +103,7 @@ archive/
 skills/
 skills-lock.json
 .codebase-memory/
+
+# Playwright
+/test-results/
+/playwright-report/

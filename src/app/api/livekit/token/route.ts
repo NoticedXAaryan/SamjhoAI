@@ -1,13 +1,21 @@
 import { cookies } from 'next/headers';
 import { NextRequest, NextResponse } from 'next/server';
-import { getSession } from '@/lib/auth';
-import { PrismaMeetingRepository } from '@/features/meetings/meetings.repository';
-import { MeetingService } from '@/features/meetings/meetings.service';
-import { GuestDisplayNameSchema, RoomNameSchema } from '@/shared/lib/validation';
-import { GUEST_COOKIE_NAME, getGuestSession, upsertGuestSession } from '@/features/auth/guest-session';
-import { createLiveKitParticipantToken } from '@/infrastructure/livekit/livekit.gateway';
+import { getSession } from '@/server/auth';
+import { requestEntry } from '@/server/admission';
+import type { EntryRefusal } from '@/server/entry-policy';
+import { GUEST_COOKIE_NAME, upsertGuestSession } from '@/server/guest-session';
+import { createLiveKitParticipantToken } from '@/server/livekit';
+import { GuestDisplayNameSchema, RoomNameSchema } from '@/shared/validation';
 
 export const dynamic = 'force-dynamic';
+
+const refusals: Record<EntryRefusal | 'not-found', { status: number; error: string }> = {
+  'not-found': { status: 404, error: 'Meeting not found. Check the link and try again.' },
+  ended: { status: 410, error: 'Meeting has already ended.' },
+  locked: { status: 423, error: 'The host has locked this meeting. Ask them to unlock it, then try again.' },
+  denied: { status: 403, error: 'The host did not let you in. You can ask again in a moment.' },
+  removed: { status: 403, error: 'The host removed you from this meeting.' },
+};
 
 export async function POST(req: NextRequest) {
   try {
@@ -29,42 +37,42 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const meeting = await new MeetingService(new PrismaMeetingRepository()).validateAndJoin(room);
-    const existingGuest = authenticatedUser ? null : await getGuestSession(room);
-    const existingCookie = authenticatedUser ? undefined : (await cookies()).get(GUEST_COOKIE_NAME)?.value;
-    const createdGuest = !authenticatedUser && existingGuest?.displayName !== parsedGuestName.data
-      ? upsertGuestSession({
-          existingValue: existingCookie,
+    const guest = authenticatedUser
+      ? null
+      : upsertGuestSession({
+          existingValue: (await cookies()).get(GUEST_COOKIE_NAME)?.value,
           roomName: room,
           displayName: parsedGuestName.data!,
-        })
-      : null;
-    const guestSession = existingGuest?.displayName === parsedGuestName.data
-      ? existingGuest
-      : createdGuest?.session;
-    const participantId = authenticatedUser?.id || guestSession!.guestId;
-    const participantName = authenticatedUser?.name || guestSession!.displayName;
-    const isHost = Boolean(authenticatedUser && meeting.organizerId === authenticatedUser.id);
+        });
+    const participantId = authenticatedUser?.id ?? guest!.session.guestId;
+    const participantName = authenticatedUser?.name ?? guest!.session.displayName;
+    const isGuest = !authenticatedUser;
 
-    const token = await createLiveKitParticipantToken({
-      roomName: room,
-      participantId,
-      participantName,
-      isHost,
-      isGuest: !authenticatedUser,
-    });
-    const response = NextResponse.json(
-      { token, title: meeting.title, isHost, userId: participantId, userName: participantName, isGuest: !authenticatedUser },
-      { headers: { 'Cache-Control': 'no-store' } },
-    );
-    if (createdGuest) {
-      response.cookies.set(createdGuest.cookie.name, createdGuest.cookie.value, createdGuest.cookie.options);
+    const entry = await requestEntry(room, { id: participantId, name: participantName, isGuest });
+
+    let response: NextResponse;
+    if (entry.kind === 'admitted') {
+      const token = await createLiveKitParticipantToken({
+        roomName: room, participantId, participantName, isHost: entry.isHost, isGuest,
+      });
+      response = NextResponse.json({
+        token, title: entry.title, isHost: entry.isHost, userId: participantId, userName: participantName, isGuest,
+      });
+    } else if (entry.kind === 'waiting') {
+      response = NextResponse.json({ waiting: true, title: entry.title, userName: participantName }, { status: 202 });
+    } else {
+      const { status, error } = refusals[entry.kind];
+      response = NextResponse.json({ error, reason: entry.kind }, { status });
+    }
+
+    response.headers.set('Cache-Control', 'no-store');
+    // A waiting guest needs the credential too: it is what the host's decision is tied to.
+    if (guest && (entry.kind === 'admitted' || entry.kind === 'waiting')) {
+      response.cookies.set(guest.cookie.name, guest.cookie.value, guest.cookie.options);
     }
     return response;
   } catch (error) {
     console.error('Failed to generate LiveKit token:', error);
-    const message = error instanceof Error ? error.message : 'Unable to join meeting.';
-    const status = message.includes('not found') ? 404 : message.includes('ended') ? 410 : 500;
-    return NextResponse.json({ error: status === 500 ? 'Unable to join meeting.' : message }, { status });
+    return NextResponse.json({ error: 'Unable to join meeting.' }, { status: 500 });
   }
 }

@@ -1,0 +1,47 @@
+import { describe, expect, it } from 'vitest';
+import { groupTurns } from '@/components/TranscriptLines';
+import { parseRoomLink } from './room-link';
+import { safeNextPath } from './safe-path';
+import { transcriptToText } from './transcript-text';
+import type { TranscriptLine } from './types';
+
+const line = (userId: string, timestamp: number, overrides: Partial<TranscriptLine> = {}): TranscriptLine => ({
+  userId, userName: userId, timestamp, type: 'speech', content: 'Hi', language: 'en-US', confidence: 1, ...overrides,
+});
+
+describe('parseRoomLink', () => {
+  it('accepts a code or a pasted link', () => {
+    for (const input of [
+      'kd7m-x3qp-t9wz', ' KD7M-X3QP-T9WZ ', 'https://meet.example.com/meeting/kd7m-x3qp-t9wz?from=mail',
+      'Join here: https://meet.example.com/meeting/kd7m-x3qp-t9wz',
+    ]) expect(parseRoomLink(input)).toBe('kd7m-x3qp-t9wz');
+  });
+
+  it('rejects anything else', () => {
+    for (const input of ['', 'not a code', 'https://example.com/', '../dashboard']) expect(parseRoomLink(input)).toBeNull();
+  });
+});
+
+describe('safeNextPath', () => {
+  it('keeps paths in this app', () => {
+    expect(safeNextPath('/meeting/abc?x=1')).toBe('/meeting/abc?x=1');
+  });
+
+  it('never leads to another site', () => {
+    for (const value of [undefined, ['/a'], 'https://evil.example', '//evil.example', '/\\evil.example', '/\t/evil.example']) {
+      expect(safeNextPath(value)).toBe('/dashboard');
+    }
+  });
+});
+
+describe('transcripts', () => {
+  it('joins one speaker’s consecutive lines until they pause or someone else speaks', () => {
+    const turns = groupTurns([line('a', 0), line('a', 5_000), line('b', 6_000), line('a', 7_000), line('a', 90_000)]);
+    expect(turns.map((turn) => turn.length)).toEqual([2, 1, 1, 1]);
+  });
+
+  it('exports readable text and marks hand signs', () => {
+    const text = transcriptToText([line('Asha', 0), line('Sana', 60_000, { type: 'gesture', content: 'Yes' })], 'en-GB', 'UTC');
+    expect(text).toBe('[00:00] Asha: Hi\n[00:01] Sana: (hand sign) Yes');
+  });
+});

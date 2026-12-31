@@ -2,19 +2,13 @@ import type { MetadataRoute } from 'next';
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'Samjho AI',
+    name: 'Samjho',
     short_name: 'Samjho',
-    description: 'Accessible video meetings with realtime captions, chat, and transcripts.',
-    start_url: '/',
+    description: 'Video meetings you can read.',
+    start_url: '/dashboard',
     display: 'standalone',
-    background_color: '#050507',
-    theme_color: '#050507',
-    icons: [
-      {
-        src: '/brand/samjho-ai-mark-transparent.png',
-        sizes: '1024x1024',
-        type: 'image/png',
-      },
-    ],
+    background_color: '#ffffff',
+    theme_color: '#ffffff',
+    icons: [{ src: '/logo.png', sizes: '512x512', type: 'image/png' }],
   };
 }

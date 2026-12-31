@@ -73,22 +73,49 @@ model Verification {
 }
 
 model Meeting {
-  id          String       @id @default(cuid())
-  title       String
-  startsAt    DateTime
-  status      String       @default("scheduled")
-  endedAt     DateTime?
-  roomName    String       @unique
-  createdAt   DateTime     @default(now())
-  organizer   User         @relation(fields: [organizerId], references: [id])
-  organizerId String
-  transcripts Transcript[]
+  id           String               @id @default(cuid())
+  title        String
+  startsAt     DateTime
+  status       String               @default("scheduled")
+  endedAt      DateTime?
+  roomName     String               @unique
+  waitingRoom  Boolean              @default(false)
+  locked       Boolean              @default(false)
+  createdAt    DateTime             @default(now())
+  organizer    User                 @relation(fields: [organizerId], references: [id])
+  organizerId  String
+  transcripts  Transcript[]
+  participants MeetingParticipant[]
+
+  @@index([organizerId, status, startsAt])
+}
+
+/// One row per person (account or guest) who has asked to enter a meeting.
+model MeetingParticipant {
+  id            String   @id @default(cuid())
+  meeting       Meeting  @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  meetingId     String
+  participantId String
+  displayName   String
+  isGuest       Boolean
+  /// pending | admitted | denied | removed
+  status        String
+  lastSeenAt    DateTime @default(now())
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([meetingId, participantId])
+  @@index([meetingId, status])
 }
 
 model Transcript {
   id        String   @id @default(cuid())
   meeting   Meeting  @relation(fields: [meetingId], references: [id])
   meetingId String
+  /// Client-generated caption id. Makes a retried save idempotent.
+  segmentId String?
   content   String
   createdAt DateTime @default(now())
+
+  @@unique([meetingId, segmentId])
 }

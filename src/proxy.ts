@@ -1,75 +1,45 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { auth } from '@/lib/auth';
-import { isProtectedPath } from '@/shared/lib/route-access';
+import { NextResponse, type NextRequest } from 'next/server';
+import { auth } from '@/server/auth';
+import { clientAddress, limitFor, RateLimiter } from '@/server/rate-limit';
+import { isProtectedPath } from '@/shared/route-access';
 
-const authPrefixes = ['/sign-in', '/sign-up'];
-const rl = new Map<string, { count: number; resetAt: number }>();
-const MAX_RATE_LIMIT_KEYS = 10_000;
+const limiter = new RateLimiter();
 
-function addSecurityHeaders(response: NextResponse) {
-  response.headers.set('X-Frame-Options', 'DENY');
-  response.headers.set('X-Content-Type-Options', 'nosniff');
-  response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
-  response.headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
-  response.headers.set('Permissions-Policy', 'camera=(self), microphone=(self), display-capture=(self)');
+const securityHeaders = {
+  'X-Frame-Options': 'DENY',
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
+  'Permissions-Policy': 'camera=(self), microphone=(self), display-capture=(self)',
+};
+
+export default async function proxy(request: NextRequest) {
+  const response = await respond(request);
+  for (const [name, value] of Object.entries(securityHeaders)) response.headers.set(name, value);
   return response;
 }
 
-function isRateLimited(key: string, max = 60) {
-  const now = Date.now();
-  const entry = rl.get(key);
-  if (!entry || entry.resetAt < now) {
-    if (!entry && rl.size >= MAX_RATE_LIMIT_KEYS) {
-      const oldestKey = rl.keys().next().value as string | undefined;
-      if (oldestKey) rl.delete(oldestKey);
-    }
-    rl.set(key, { count: 1, resetAt: now + 60_000 });
-    return false;
-  }
-  if (entry.count >= max) return true;
-  entry.count += 1;
-  return false;
-}
+async function respond(request: NextRequest) {
+  const { pathname, search } = request.nextUrl;
+  if (pathname.startsWith('/health/')) return NextResponse.next();
 
-function rateLimitGroup(pathname: string, method: string) {
-  if (pathname.startsWith('/api/auth')) return method === 'GET' ? 'auth:read' : 'auth:write';
-  if (pathname === '/api/livekit/token') return 'livekit:token';
-  if (pathname.startsWith('/dashboard')) return 'dashboard';
-  if (pathname.startsWith('/meeting')) return 'meeting';
-  return 'public';
-}
-
-export default async function proxy(request: NextRequest) {
-  const { pathname } = request.nextUrl;
-  if (pathname === '/health/live' || pathname === '/health/ready') {
-    return addSecurityHeaders(NextResponse.next());
+  if (!limiter.allow(clientAddress(request.headers), limitFor(pathname, request.method))) {
+    return new NextResponse('Too many requests. Wait a minute, then try again.', {
+      status: 429,
+      headers: { 'Retry-After': '60' },
+    });
   }
 
-  const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
-  const requestLimit = pathname.startsWith('/api/auth') && request.method !== 'GET' ? 10 : 60;
-  if (isRateLimited(`${ip}:${rateLimitGroup(pathname, request.method)}`, requestLimit)) {
-    const response = new NextResponse('Too Many Requests', { status: 429 });
-    response.headers.set('Retry-After', '60');
-    return addSecurityHeaders(response);
-  }
-
-  const isProtected = isProtectedPath(pathname);
-  const isAuthPage = authPrefixes.some((prefix) => pathname.startsWith(prefix));
-  if (isProtected || isAuthPage) {
-    const session = await auth.api.getSession({ headers: request.headers });
-    if (!session && isProtected) {
-      const url = new URL('/sign-in', request.url);
-      url.searchParams.set('callbackURL', `${pathname}${request.nextUrl.search}`);
-      return addSecurityHeaders(NextResponse.redirect(url));
-    }
-    if (session && isAuthPage) {
-      return addSecurityHeaders(NextResponse.redirect(new URL('/dashboard', request.url)));
-    }
-  }
-
-  return addSecurityHeaders(NextResponse.next());
+  const isAuthPage = pathname === '/sign-in' || pathname === '/sign-up';
+  if (!isProtectedPath(pathname) && !isAuthPage) return NextResponse.next();
+  const session = await auth.api.getSession({ headers: request.headers });
+  if (isAuthPage) return session ? NextResponse.redirect(new URL('/dashboard', request.url)) : NextResponse.next();
+  if (session) return NextResponse.next();
+  const signIn = new URL('/sign-in', request.url);
+  signIn.searchParams.set('callbackURL', `${pathname}${search}`);
+  return NextResponse.redirect(signIn);
 }
 
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|favicon.ico|.*\\.(?:png|jpg|jpeg|gif|webp|svg)$).*)'],
+  matcher: ['/((?!_next/static|_next/image|mediapipe/|.*\\.(?:png|ico|svg|webmanifest)$).*)'],
 };

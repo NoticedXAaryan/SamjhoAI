@@ -1,25 +1,15 @@
-import nextPlugin from '@next/eslint-plugin-next';
-import tseslint from '@typescript-eslint/eslint-plugin';
-import tsParser from '@typescript-eslint/parser';
+import next from 'eslint-config-next/core-web-vitals';
+import typescript from 'eslint-config-next/typescript';
 
-export default [
+const config = [
+  { ignores: ['.next/**', 'coverage/**', 'public/mediapipe/**', 'next-env.d.ts', 'playwright-report/**', 'test-results/**'] },
+  ...next,
+  ...typescript,
   {
-    ignores: ['.next/**', 'archive/**', 'coverage/**', 'node_modules/**'],
-  },
-  nextPlugin.configs.recommended,
-  {
-    files: ['**/*.{ts,tsx}'],
-    languageOptions: {
-      parser: tsParser,
-      ecmaVersion: 2022,
-      sourceType: 'module',
-    },
-    plugins: {
-      '@typescript-eslint': tseslint,
-    },
     rules: {
-      '@typescript-eslint/no-explicit-any': 'warn',
-      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
+      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
     },
   },
 ];
+
+export default config;
