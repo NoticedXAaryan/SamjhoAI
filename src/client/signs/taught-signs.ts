@@ -1,5 +1,5 @@
 import type { Reading } from './hands';
-import { distance, extent, MOMENTS, sample, tracksOf, type Movement, type Problem } from './movement';
+import { distance, endsAlike, extent, MOMENTS, sample, tracksOf, type Movement, type Problem } from './movement';
 
 /** A sign somebody has shown to the camera, from any sign language or none. */
 export interface TaughtSign {
@@ -101,7 +101,7 @@ export function matchMoving(signs: readonly TaughtSign[], readings: readonly Rea
         for (const moments of endingNow(example.hands, length)) {
           if (!moments) continue;
           const [seen, known] = [extent(moments), extent(example.moments)];
-          if (Math.min(seen, known) < Math.max(seen, known) * SIMILAR_EXTENT) continue;
+          if (Math.min(seen, known) < Math.max(seen, known) * SIMILAR_EXTENT || !endsAlike(moments, example.moments)) continue;
           const strain = distance(moments, example.moments, sign.tolerance) / sign.tolerance;
           const match = { sign, strain, weight: example.duration * known };
           if (strain < 1 && fitsBetter(match, best)) best = match;

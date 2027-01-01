@@ -158,6 +158,16 @@ describe('similar signs', () => {
     expect(sentBy(alike, { photo: 'fist', path: tap, takes: 700 })).toEqual(['tap']);
   });
 
+  it('does not take half of a movement for all of it', () => {
+    const downAndUp: Path = (progress) => ({ y: 0.5 * Math.sin(progress * Math.PI) });
+    const nod = [teach('down and up', { photo: 'fist', path: downAndUp })];
+    expect(sentBy(nod, { photo: 'fist', path: downAndUp })).toEqual(['down and up']);
+    for (const far of [0.4, 0.6, 0.9]) {
+      expect(sentBy(nod, { photo: 'fist', path: (progress) => ({ y: progress * far }), takes: 700 }), `down ${far}`).toEqual([]);
+      expect(sentBy(nod, { photo: 'fist', path: (progress) => ({ y: (1 - progress) * far }), takes: 700 }), `up ${far}`).toEqual([]);
+    }
+  });
+
   it('waits for the end of a sign that begins like another', () => {
     expect(sentBy(alike, { photo: 'fist', path: across })).toEqual(['fist across']);
     expect(sentBy(alike, { photo: 'fist', path: acrossThenDown, takes: 1_800 })).toEqual(['across then down']);

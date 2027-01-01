@@ -174,6 +174,17 @@ export function distance(a: readonly number[][], b: readonly number[][], limit =
   return previous[size] / (2 * size);
 }
 
+/** Whether the hands end up in the same place, seen from where they began. Warping can hide a missing half of a path. */
+export function endsAlike(a: readonly number[][], b: readonly number[][]) {
+  const shift = (moments: readonly number[][], axis: number) => moments[moments.length - 1][axis] - moments[0][axis];
+  for (let at = SHAPE; at < a[0].length; at += HAND) {
+    const [ax, ay, bx, by] = [shift(a, at), shift(a, at + 1), shift(b, at), shift(b, at + 1)];
+    const allowed = Math.max(1, 0.4 * Math.max(Math.hypot(ax, ay), Math.hypot(bx, by)));
+    if (Math.hypot(ax - bx, ay - by) > allowed) return false;
+  }
+  return true;
+}
+
 export type Kind = 'held' | 'moving';
 export type Problem = 'not-seen' | 'moved' | 'did-not-move';
 
