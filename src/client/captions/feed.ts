@@ -1,8 +1,9 @@
 import type { CaptionPacket } from '@/shared/types';
 
 const MAX_LINES = 500;
-/** How long a finished line stays in the caption band. */
+/** How long a finished line stays in the caption band: long enough to read it slowly. */
 const LINE_VISIBLE_MS = 8_000;
+const READING_MS_PER_CHARACTER = 60;
 /** A phrase that stops updating without finishing was lost in transit. */
 const UNFINISHED_VISIBLE_MS = 6_000;
 const MAX_VISIBLE_LINES = 3;
@@ -29,6 +30,6 @@ export function visibleSigns(lines: FeedLine[], now: number, ownId: string) {
 /** The lines to show in the caption band, oldest first, as subtitles read. */
 export function visibleLines(lines: FeedLine[], now: number) {
   return lines
-    .filter((line) => now - line.receivedAt < (line.final ? LINE_VISIBLE_MS : UNFINISHED_VISIBLE_MS))
+    .filter((line) => now - line.receivedAt < (line.final ? Math.max(LINE_VISIBLE_MS, line.content.length * READING_MS_PER_CHARACTER) : UNFINISHED_VISIBLE_MS))
     .slice(-MAX_VISIBLE_LINES);
 }

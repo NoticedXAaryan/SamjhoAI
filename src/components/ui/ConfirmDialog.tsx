@@ -19,11 +19,11 @@ export function ConfirmDialog({ title, description, confirmLabel, onConfirm, chi
       <AlertDialog.Trigger asChild>{children}</AlertDialog.Trigger>
       <AlertDialog.Portal>
         <AlertDialog.Overlay className="fixed inset-0 z-50 bg-night/70" />
-        <AlertDialog.Content className="fixed top-1/2 left-1/2 z-50 w-[min(92vw,26rem)] -translate-1/2 rounded-xl bg-bg p-6 text-ink">
+        <AlertDialog.Content className="fixed top-1/2 left-1/2 z-50 w-[min(92vw,26rem)] -translate-1/2 rounded-xl border bg-bg p-6 text-ink">
           <AlertDialog.Title className="text-xl font-bold">{title}</AlertDialog.Title>
           <AlertDialog.Description className="mt-2 text-muted">{description}</AlertDialog.Description>
           <div className="mt-6 flex justify-end gap-3">
-            <AlertDialog.Cancel className={buttonClass({ variant: 'secondary' })}>Cancel</AlertDialog.Cancel>
+            <AlertDialog.Cancel className={buttonClass({ variant: 'secondary' })}>Go back</AlertDialog.Cancel>
             <AlertDialog.Action className={buttonClass({ variant: 'stop' })} onClick={onConfirm}>
               {confirmLabel}
             </AlertDialog.Action>

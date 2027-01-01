@@ -14,7 +14,10 @@ interface Limit {
 export function limitFor(pathname: string, method: string): Limit {
   const reading = method === 'GET';
   if (pathname.startsWith('/api/auth')) return reading ? { group: 'auth:read', max: 600 } : { group: 'auth:write', max: 60 };
+  if (pathname === '/api/livekit/webhook') return { group: 'webhook', max: 6_000 };
   if (pathname.startsWith('/api/livekit')) return { group: 'token', max: 300 };
+  // One every four seconds from each speaker.
+  if (pathname.endsWith('/transcript') && !reading) return { group: 'transcript', max: 900 };
   if (pathname.startsWith('/api/meetings')) return reading ? { group: 'room:poll', max: 1_800 } : { group: 'room:write', max: 1_200 };
   return { group: 'page', max: 600 };
 }

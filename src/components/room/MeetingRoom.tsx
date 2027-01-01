@@ -12,7 +12,7 @@ import {
 } from '@livekit/components-react';
 import { DisconnectReason } from 'livekit-client';
 import { endMeeting } from '@/app/dashboard/actions';
-import { CaptionProvider, useCaptions } from '@/client/captions/CaptionProvider';
+import { CaptionProvider, useCaptions, useUncaptionedNotice } from '@/client/captions/CaptionProvider';
 import { useHandSigns } from '@/client/signs/useHandSigns';
 import { useSpeechCaptions } from '@/client/captions/useSpeechCaptions';
 import { useSpokenSigns } from '@/client/signs/useSpokenSigns';
@@ -27,7 +27,7 @@ import { ControlBar, type Panel } from './ControlBar';
 import { Notices } from './Notices';
 import { PeoplePanel } from './PeoplePanel';
 import { SettingsPanel } from './SettingsPanel';
-import { OwnSign, SignPopups } from './SignOverlay';
+import { OwnSigns, OtherSigns } from './SignBars';
 import { SignsPanel } from './SignsPanel';
 import { TranscriptPanel } from './TranscriptPanel';
 import { VideoStage } from './VideoStage';
@@ -149,6 +149,7 @@ interface ContentProps {
 
 function RoomContent({ roomName, access, preferences, onPreferencesChange, problem, onProblem, onLeave, onEnded, onEnding }: ContentProps) {
   const [panel, setPanel] = useState<Panel | null>(null);
+  const [pinnedId, setPinnedId] = useState<string | null>(null);
   const [ending, setEnding] = useState(false);
   const host = useHostControls(roomName, access.isHost);
   const { isMicrophoneEnabled } = useLocalParticipant();
@@ -168,7 +169,9 @@ function RoomContent({ roomName, access, preferences, onPreferencesChange, probl
     && (preferences.readCaptions || neededBy.length > 0);
   const speechError = useSpeechCaptions(captioningSpeech, preferences.language);
 
-  const signs = useHandSigns(preferences.handSigns, preferences.language, preferences.signPhrases);
+  useUncaptionedNotice(isMicrophoneEnabled && neededBy.length > 0 && !(captioningSpeech && !speechError));
+
+  const signs = useHandSigns(preferences);
   useSpokenSigns(preferences.speakSigns, access.userId);
 
   const end = useCallback(async () => {
@@ -190,7 +193,7 @@ function RoomContent({ roomName, access, preferences, onPreferencesChange, probl
 
   return (
     <>
-      <header className="flex shrink-0 items-center gap-4 border-b px-4 py-2">
+      <header className="flex shrink-0 items-center gap-4 border-b px-4 py-2 short:hidden">
         <BrandLogo className="max-sm:hidden" />
         <h1 className="min-w-0 flex-1 truncate text-lg font-bold">{access.title}</h1>
         <StartAudio label="Turn on sound" className="rounded-lg bg-notice px-3 py-1.5 font-semibold text-notice-ink" />
@@ -203,6 +206,7 @@ function RoomContent({ roomName, access, preferences, onPreferencesChange, probl
         captioningSpeech={captioningSpeech && !speechError}
         onStopCaptioning={() => onPreferencesChange({ ...preferences, captionMySpeech: false })}
         speechError={speechError}
+        reading={preferences.readCaptions}
         problem={problem}
         onDismissProblem={() => {
           onProblem('');
@@ -210,17 +214,11 @@ function RoomContent({ roomName, access, preferences, onPreferencesChange, probl
         }}
       />
 
+      {/* Captions stay outside the row that panels open in, so nothing ever covers them. */}
+      {preferences.captionPosition === 'top' && captionBand}
       <div className="relative flex min-h-0 flex-1">
-        <main className="flex min-w-0 flex-1 flex-col">
-          {preferences.captionPosition === 'top' && captionBand}
-          <div className="relative min-h-0 flex-1">
-            <VideoStage />
-            <OwnSign signs={signs} />
-            {!preferences.readCaptions && <SignPopups ownId={access.userId} />}
-          </div>
-          {preferences.captionPosition === 'bottom' && captionBand}
-        </main>
-        {panel === 'people' && <PeoplePanel host={host} onClose={closePanel} onEnd={() => void end()} ending={ending} />}
+        <main className="min-w-0 flex-1"><VideoStage pinnedId={pinnedId} onPin={setPinnedId} /></main>
+        {panel === 'people' && <PeoplePanel host={host} onClose={closePanel} onEnd={() => void end()} ending={ending} pinnedId={pinnedId} onPin={setPinnedId} />}
         {panel === 'chat' && <ChatPanel chat={chat} onClose={closePanel} />}
         {panel === 'transcript' && <TranscriptPanel onClose={closePanel} />}
         {panel === 'signs' && (
@@ -235,6 +233,15 @@ function RoomContent({ roomName, access, preferences, onPreferencesChange, probl
           />
         )}
       </div>
+      {preferences.captionPosition === 'bottom' && captionBand}
+      {!preferences.readCaptions && <OtherSigns ownId={access.userId} />}
+      {preferences.handSigns && (
+        <OwnSigns
+          signs={signs}
+          spelling={preferences.spelling}
+          onSpellingChange={(spelling) => onPreferencesChange({ ...preferences, spelling })}
+        />
+      )}
 
       <ControlBar
         isHost={access.isHost}

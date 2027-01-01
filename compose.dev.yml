@@ -18,6 +18,8 @@ services:
   livekit:
     image: livekit/livekit-server:v1.12.0
     command: ["--config", "/etc/livekit.yaml"]
+    # Lets LiveKit reach the app, which runs outside Docker.
+    extra_hosts: ["host.docker.internal:host-gateway"]
     ports:
       - "127.0.0.1:7880:7880"
       - "127.0.0.1:7881:7881"
@@ -44,3 +46,8 @@ configs:
         node_ip: 127.0.0.1
       keys:
         devkey: local-only-livekit-secret-not-for-deployment
+      room:
+        auto_create: false
+      webhook:
+        api_key: devkey
+        urls: ["http://host.docker.internal:3000/api/livekit/webhook"]

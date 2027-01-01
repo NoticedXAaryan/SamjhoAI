@@ -2,7 +2,7 @@
 
 import { useParticipants } from '@livekit/components-react';
 import type { Participant } from 'livekit-client';
-import { MicOff, UserX, VideoOff } from 'lucide-react';
+import { MicOff, VideoOff } from 'lucide-react';
 import type { HostControls } from '@/client/room/useHostControls';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
@@ -24,7 +24,7 @@ function roleLabel(participant: Participant) {
 export function KnockActions({ person, host }: { person: WaitingPerson; host: HostControls }) {
   return (
     <span className="flex shrink-0 gap-2">
-      <Button size="sm" onClick={() => void host.act({ action: 'admit', participantId: person.participantId })}>
+      <Button size="sm" onClick={() => void host.act({ action: 'admit', ...person })}>
         Admit<span className="sr-only"> {person.displayName}</span>
       </Button>
       <Button size="sm" variant="secondary" onClick={() => void host.act({ action: 'deny', participantId: person.participantId })}>
@@ -39,9 +39,11 @@ interface Props {
   onClose: () => void;
   onEnd: () => void;
   ending: boolean;
+  pinnedId: string | null;
+  onPin: (participantId: string | null) => void;
 }
 
-export function PeoplePanel({ host, onClose, onEnd, ending }: Props) {
+export function PeoplePanel({ host, onClose, onEnd, ending, pinnedId, onPin }: Props) {
   const participants = useParticipants();
   const { lobby, act, error } = host;
 
@@ -83,20 +85,26 @@ export function PeoplePanel({ host, onClose, onEnd, ending }: Props) {
 
         <section>
           <h3 className="mb-2 font-bold">In the meeting ({participants.length})</h3>
-          <ul className="space-y-2">
+          <ul className="space-y-3">
             {participants.map((participant) => {
               const name = participant.name || 'Participant';
+              const pinned = pinnedId === participant.identity;
               return (
-                <li key={participant.identity} className="flex min-h-11 items-center gap-2">
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate">{name}</span>
-                    <span className="block text-sm text-muted">{roleLabel(participant)}</span>
-                  </span>
-                  {!participant.isCameraEnabled && <VideoOff aria-label="Camera off" className="size-5 text-muted" />}
-                  {!participant.isMicrophoneEnabled && <MicOff aria-label="Muted" className="size-5 text-muted" />}
-                  {lobby && !participant.isLocal && (
-                    <>
-                      {participant.isMicrophoneEnabled && (
+                <li key={participant.identity} className="space-y-2 border-t pt-3">
+                  <div className="flex items-center gap-2">
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate">{name}</span>
+                      <span className="block text-sm text-muted">{roleLabel(participant)}</span>
+                    </span>
+                    {!participant.isCameraEnabled && <VideoOff aria-label="Camera off" className="size-5 text-muted" />}
+                    {!participant.isMicrophoneEnabled && <MicOff aria-label="Muted" className="size-5 text-muted" />}
+                  </div>
+                  {!participant.isLocal && (
+                    <div className="flex flex-wrap gap-2">
+                      <Button size="sm" variant="secondary" aria-pressed={pinned} onClick={() => onPin(pinned ? null : participant.identity)}>
+                        {pinned ? 'Unpin' : 'Pin'}<span className="sr-only"> {name} from this list</span>
+                      </Button>
+                      {lobby && participant.isMicrophoneEnabled && (
                         <Button
                           size="sm"
                           variant="secondary"
@@ -105,15 +113,17 @@ export function PeoplePanel({ host, onClose, onEnd, ending }: Props) {
                           Mute<span className="sr-only"> {name}</span>
                         </Button>
                       )}
-                      <ConfirmDialog
-                        title={`Remove ${name}?`}
-                        description="They leave now and cannot come back to this meeting with the same browser or account."
-                        confirmLabel="Remove"
-                        onConfirm={() => void act({ action: 'remove', participantId: participant.identity })}
-                      >
-                        <Button size="sm" variant="secondary" aria-label={`Remove ${name}`}><UserX /></Button>
-                      </ConfirmDialog>
-                    </>
+                      {lobby && (
+                        <ConfirmDialog
+                          title={`Remove ${name}?`}
+                          description="They leave now and cannot come back to this meeting with the same browser or account."
+                          confirmLabel="Remove"
+                          onConfirm={() => void act({ action: 'remove', participantId: participant.identity })}
+                        >
+                          <Button size="sm" variant="secondary">Remove<span className="sr-only"> {name}</span></Button>
+                        </ConfirmDialog>
+                      )}
+                    </div>
                   )}
                 </li>
               );

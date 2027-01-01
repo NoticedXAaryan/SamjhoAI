@@ -30,7 +30,7 @@ describe('safeNextPath', () => {
   });
 
   it('never leads to another site', () => {
-    for (const value of [undefined, ['/a'], 'https://evil.example', '//evil.example', '/\\evil.example', '/\t/evil.example']) {
+    for (const value of [undefined, ['/a'], 'https://evil.example', '//evil.example', '/\\evil.example', '/\t/evil.example', '/.//evil.example', '/x/..//evil.example', '/%2e//evil.example']) {
       expect(safeNextPath(value)).toBe('/dashboard');
     }
   });

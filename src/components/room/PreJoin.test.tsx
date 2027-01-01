@@ -101,20 +101,32 @@ describe('PreJoin', () => {
       options.video ? [preview.videoTrack] : options.audio ? [preview.audioTrack] : [],
     );
     preview.useMediaDevices.mockReturnValue([]);
+    const onSubmit = vi.fn();
 
     render(
       <PreJoin
         title="Design review"
         signedIn={false}
         defaults={{ username: '' }}
-        onSubmit={vi.fn()}
+        onSubmit={onSubmit}
       />,
     );
 
-    const joinButton = screen.getByRole('button', { name: 'Join meeting' }) as HTMLButtonElement;
-    expect(joinButton.disabled).toBe(true);
-    fireEvent.change(screen.getByLabelText('Your name'), { target: { value: 'A' } });
-    expect(joinButton.disabled).toBe(true);
+    const name = screen.getByLabelText<HTMLInputElement>('Your name');
+    expect(name.required).toBe(true);
+    fireEvent.change(name, { target: { value: ' A' } });
+    fireEvent.submit(name);
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it('remembers that somebody reads captions', () => {
+    preview.usePreviewTracks.mockReturnValue(undefined);
+    preview.useMediaDevices.mockReturnValue([]);
+    window.localStorage.setItem('samjho.room.v2', JSON.stringify({ captionSize: 'xl' }));
+    render(<PreJoin title="Design review" signedIn defaults={{ username: 'Asha' }} onSubmit={vi.fn()} />);
+    fireEvent.click(screen.getByRole('switch', { name: 'I read captions' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Join meeting' }));
+    expect(JSON.parse(window.localStorage.getItem('samjho.room.v2')!)).toMatchObject({ readCaptions: true, captionSize: 'xl' });
   });
 
   it('joins with the camera and microphone on when they are still starting', () => {

@@ -22,8 +22,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ roo
     if (!meetingId) return NextResponse.json({ error: 'You are not in this meeting.' }, { status: 403 });
 
     const now = Date.now();
-    await appendTranscript(
+    const saved = await appendTranscript(
       meetingId,
+      person.id,
       batch.data.lines.map((line) => ({
         ...line,
         // The speaker comes from the credential and the clock is bounded, whatever the client sent.
@@ -32,6 +33,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ roo
         timestamp: Math.min(now, Math.max(now - MAX_CAPTION_AGE_MS, line.timestamp)),
       })),
     );
+    if (!saved) return NextResponse.json({ error: 'You have too many lines in this transcript.' }, { status: 413 });
     return NextResponse.json({ saved: batch.data.lines.length });
   } catch (error) {
     console.error('Transcript could not be saved:', error);

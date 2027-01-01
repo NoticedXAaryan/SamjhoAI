@@ -25,7 +25,7 @@ export default async function DashboardPage() {
 
       <main className="space-y-12 py-10">
         <h1 className="text-4xl font-bold">Your meetings</h1>
-        <div className="grid gap-8 md:grid-cols-2">
+        <div className="grid items-start gap-8 md:grid-cols-2">
           <NewMeeting />
           <JoinForm />
         </div>
@@ -82,12 +82,12 @@ function MeetingList({ title, empty, children }: { title: string; empty: string;
 
 function MeetingRow({ title, detail, children }: { title: string; detail: ReactNode; children: ReactNode }) {
   return (
-    <li className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 py-4">
+    <li className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 py-4 sm:flex-nowrap">
       <div className="min-w-0">
-        <p className="truncate text-lg font-semibold">{title}</p>
+        <p className="line-clamp-2 text-lg break-words font-semibold">{title}</p>
         <p className="text-muted">{detail}</p>
       </div>
-      <div className="flex flex-wrap items-center gap-2">{children}</div>
+      <div className="flex shrink-0 flex-wrap items-center gap-2">{children}</div>
     </li>
   );
 }

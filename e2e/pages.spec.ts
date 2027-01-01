@@ -7,6 +7,8 @@ test('public pages are accessible', async ({ browser }) => {
     await page.emulateMedia({ reducedMotion: 'reduce', colorScheme });
     for (const path of ['/', '/sign-in', '/sign-up', '/forgot-password', '/reset-password', '/meeting/no-such-meeting']) {
       await page.goto(path);
+      // The browser builds the last of these, so it is not there yet when the page has loaded.
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
       await expectAccessible(page);
     }
   }

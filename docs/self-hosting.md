@@ -38,11 +38,17 @@ MAIL_FROM=Samjho <no-reply@example.com>
 
 Encode special characters in the password, for example `@` as `%40`. Without these settings there is no reset link, and nobody can recover a lost password.
 
+### LiveKit somewhere else
+
+To use LiveKit Cloud or your own LiveKit server, copy the two settings that `docker-compose.yml` gives it: turn automatic room creation off, and send webhooks to `https://meet.example.com/api/livekit/webhook`, signed with the same API key. Without them, people a host removes can come back.
+
 ## Check it
 
 1. `https://meet.example.com/health/ready` returns `{"status":"ready"}`.
 2. Start a meeting, then join it from a phone **on mobile data**. This is the test that finds closed ports.
 3. Check that you can see and hear each other, that captions appear in Chrome, and that the transcript opens after you end the meeting.
+
+4. Remove the phone from the meeting, and check that it cannot come back.
 
 If the phone joins but has no video, port 7882/udp is closed or LiveKit has announced the wrong address. In that case, set `rtc.node_ip` to the server's public address in `docker-compose.yml`.
 

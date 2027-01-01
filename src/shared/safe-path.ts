@@ -2,5 +2,6 @@
 export function safeNextPath(requested: unknown) {
   if (typeof requested !== 'string' || !requested.startsWith('/')) return '/dashboard';
   const url = new URL(requested, 'http://internal');
-  return url.origin === 'http://internal' ? `${url.pathname}${url.search}` : '/dashboard';
+  // "/.//example.com" becomes "//example.com", which browsers take for another website.
+  return url.origin === 'http://internal' && !url.pathname.startsWith('//') ? `${url.pathname}${url.search}` : '/dashboard';
 }

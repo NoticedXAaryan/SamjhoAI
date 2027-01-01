@@ -4,6 +4,7 @@ import {
   MeetingStartSchema,
   RoomNameSchema,
   DisplayNameSchema,
+  TranscriptBatchSchema,
   TranscriptLineSchema,
   validate,
 } from './validation';
@@ -96,6 +97,16 @@ describe('TranscriptLineSchema', () => {
         gestureType: 'wave',
       }).success
     ).toBe(true);
+  });
+
+  it('rejects times that no calendar has', () => {
+    expect(TranscriptLineSchema.safeParse({ ...validSegment, timestamp: 1e300 }).success).toBe(false);
+  });
+
+  it('rejects a sign too long to show or read aloud', () => {
+    const batch = (type: string) => ({ lines: [{ ...validSegment, id: crypto.randomUUID(), type, content: 'x'.repeat(81) }] });
+    expect(TranscriptBatchSchema.safeParse(batch('gesture')).success).toBe(false);
+    expect(TranscriptBatchSchema.safeParse(batch('speech')).success).toBe(true);
   });
 
   it('rejects invalid type', () => {

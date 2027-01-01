@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { Reading } from '@/client/signs/hands';
-import { EXAMPLES, learn } from '@/client/signs/taught-signs';
+import { movementFrom } from '@/client/signs/movement';
+import { EXAMPLES, learn, NOT_SEEN } from '@/client/signs/taught-signs';
 import { addSign } from '@/client/signs/taught-store';
 import type { HandSigns } from '@/client/signs/useHandSigns';
 import { Button } from '@/components/ui/Button';
@@ -14,13 +15,15 @@ import { HandPreview } from './HandPreview';
 const RECORD_MS = 2_500;
 /** A slow computer is given longer, up to twice as long, to see enough of the sign. */
 const ENOUGH_READINGS = 8;
+/** An example in which the hand could not be followed is asked for again this often. */
+const RETRIES = 3;
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Learns a sign from a few recordings of it. */
 export function TeachSign({ signs }: { signs: HandSigns }) {
   const { camera, watch, setTeaching } = signs;
   const [phrase, setPhrase] = useState('');
-  const [step, setStep] = useState<{ take: number; count: number } | null>(null);
+  const [step, setStep] = useState<{ take: number; count: number; again: boolean } | null>(null);
   const [message, setMessage] = useState<Message | null>(null);
   const gone = useRef(false);
 
@@ -46,19 +49,23 @@ export function TeachSign({ signs }: { signs: HandSigns }) {
     setMessage(null);
     setTeaching(true);
     const takes: Reading[][] = [];
-    for (let take = 1; take <= EXAMPLES && !gone.current; take++) {
+    let failed = false;
+    for (let attempt = 1; takes.length < EXAMPLES && attempt <= EXAMPLES + RETRIES && !gone.current; attempt++) {
+      const take = takes.length + 1;
       for (let count = 3; count > 0 && !gone.current; count--) {
-        setStep({ take, count });
+        setStep({ take, count, again: failed });
         await wait(700);
       }
-      setStep({ take, count: 0 });
-      takes.push(await record());
+      setStep({ take, count: 0, again: failed });
+      const readings = await record();
+      failed = !movementFrom(readings);
+      if (!failed) takes.push(readings);
     }
     if (gone.current) return;
     setStep(null);
     setTeaching(false);
 
-    const lesson = learn(takes);
+    const lesson = takes.length === EXAMPLES ? learn(takes) : { problem: NOT_SEEN };
     if ('problem' in lesson) {
       setMessage({ text: lesson.problem, failed: true });
     } else if (addSign({ id: crypto.randomUUID(), phrase: phrase.trim(), ...lesson })) {
@@ -74,7 +81,9 @@ export function TeachSign({ signs }: { signs: HandSigns }) {
       <HandPreview camera={camera} watch={watch} />
       {step && (
         <p role="status" className="rounded-lg bg-accent px-3 py-2 text-center text-xl font-bold text-accent-ink">
-          {step.count > 0 ? `Example ${step.take} of ${EXAMPLES} in ${step.count}…` : 'Sign now'}
+          {step.count > 0
+            ? `${step.again ? 'Your hand was hard to see. Again: example' : 'Example'} ${step.take} of ${EXAMPLES} in ${step.count}…`
+            : 'Sign now'}
         </p>
       )}
       <Field

@@ -18,7 +18,7 @@ const spokenAt = (word: number) => ({ animationDelay: `${word * WORD_MS}ms` });
 /** The product's own captions, played once at speaking pace. Pure CSS, and still for reduced motion. */
 export function CaptionDemo() {
   return (
-    <div className="night rounded-2xl px-5 py-8 sm:px-10 sm:py-12">
+    <div className="night rounded-2xl border px-5 py-8 sm:px-10 sm:py-12">
       <p className="sr-only">Example captions. {script.map((line) => `${line.speaker}: ${line.text}`).join(' ')}</p>
       <div aria-hidden className="space-y-3 text-2xl leading-snug sm:text-4xl">
         {script.map((line) => (

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MAX_PHRASE_LENGTH } from './gestures';
 
 export const MeetingTitleSchema = z.string().trim().min(1).max(100).optional();
 
@@ -23,7 +24,7 @@ export const DisplayNameSchema = z
   .regex(/^[^<>\u0000-\u001f\u007f]+$/, 'Display name contains unsupported characters.');
 
 export const TranscriptLineSchema = z.object({
-  timestamp: z.number(),
+  timestamp: z.number().min(0).max(8.64e15),
   type: z.enum(['speech', 'gesture']),
   content: z.string().min(1).max(5000),
   userId: z.string().min(1),
@@ -33,20 +34,22 @@ export const TranscriptLineSchema = z.object({
   gestureType: z.string().max(50).optional(),
 });
 
+const isReadable = (line: { type: string; content: string }) => line.type !== 'gesture' || line.content.length <= MAX_PHRASE_LENGTH;
+
 export const CaptionPacketSchema = TranscriptLineSchema.extend({
   id: z.string().uuid(),
   /** False while the speaker is still mid-phrase; the same id is sent again until final. */
   final: z.boolean().default(true),
-});
+}).refine(isReadable);
 
 export const TranscriptBatchSchema = z.object({
-  lines: z.array(TranscriptLineSchema.extend({ id: z.string().uuid() })).min(1).max(50),
+  lines: z.array(TranscriptLineSchema.extend({ id: z.string().uuid() }).refine(isReadable)).min(1).max(50),
 });
 
 const ParticipantIdSchema = z.string().min(1).max(100);
 
 export const HostActionSchema = z.discriminatedUnion('action', [
-  z.object({ action: z.literal('admit'), participantId: ParticipantIdSchema }),
+  z.object({ action: z.literal('admit'), participantId: ParticipantIdSchema, displayName: z.string().max(200) }),
   z.object({ action: z.literal('deny'), participantId: ParticipantIdSchema }),
   z.object({ action: z.literal('remove'), participantId: ParticipantIdSchema }),
   z.object({ action: z.literal('mute'), participantId: ParticipantIdSchema }),

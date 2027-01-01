@@ -56,7 +56,7 @@ export default function HomePage() {
               Samjho any other by showing it three times, held or moving, from any sign language.
             </p>
           </div>
-          <ul className="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-3">
+          <ul className="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-3 lg:grid-cols-4">
             {HAND_SIGNS.map((sign) => (
               <li key={sign.type} className="rounded-xl bg-raised px-3 py-5 text-center">
                 <span role="img" aria-label={sign.name} className="text-4xl">{sign.picture}</span>

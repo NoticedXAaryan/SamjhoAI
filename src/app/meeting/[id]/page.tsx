@@ -21,9 +21,14 @@ export default async function MeetingPage({ params }: { params: Promise<{ id: st
           <BrandLogo />
           <h1 className="text-3xl font-bold">This meeting has ended</h1>
           <p className="text-lg">{meeting.title} is over, and its link no longer works.</p>
-          {meeting.organizerId === session?.user.id && (
-            <Link href={`/meeting/${meeting.roomName}/transcript`} className={buttonClass()}>Read the transcript</Link>
-          )}
+          <div className="flex flex-wrap gap-3">
+            {meeting.organizerId === session?.user.id && (
+              <Link href={`/meeting/${meeting.roomName}/transcript`} className={buttonClass()}>Read the transcript</Link>
+            )}
+            <Link href={session ? '/dashboard' : '/'} className={buttonClass({ variant: 'secondary' })}>
+              {session ? 'Back to your meetings' : 'Go to the home page'}
+            </Link>
+          </div>
         </div>
       </main>
     );

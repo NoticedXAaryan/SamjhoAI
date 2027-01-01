@@ -69,7 +69,7 @@ export function ControlBar(props: Props) {
     <Control
       label={label}
       badge={badge}
-      on={panel === name}
+      open={panel === name}
       expanded={panel === name}
       onClick={() => onPanelChange(panel === name ? null : name)}
     >
@@ -78,7 +78,7 @@ export function ControlBar(props: Props) {
   );
 
   return (
-    <footer className="grid shrink-0 grid-cols-5 items-center gap-1 border-t p-2 sm:flex sm:justify-center">
+    <footer className="grid shrink-0 grid-cols-5 items-center gap-1 border-t p-2 sm:grid-cols-6 lg:flex lg:justify-center short:flex short:justify-start short:overflow-x-auto">
       <Control
         label={isMicrophoneEnabled ? 'Mute' : 'Unmute'}
         off={!isMicrophoneEnabled}
@@ -116,7 +116,7 @@ export function ControlBar(props: Props) {
       {panelButton('people', `People (${participants.length})`, <Users />, waitingCount)}
       {panelButton('settings', 'Settings', <Settings />)}
       <Divider />
-      <Button variant="stop" className="max-sm:col-span-2 max-sm:h-14" onClick={props.onLeave}><PhoneOff aria-hidden />Leave</Button>
+      <Button variant="stop" className="max-sm:col-span-2 max-sm:h-14 short:sticky short:right-0" onClick={props.onLeave}><PhoneOff aria-hidden />Leave</Button>
       {isHost && <EndForAll onEnd={props.onEnd} ending={props.ending} className="max-sm:hidden" />}
     </footer>
   );
@@ -141,11 +141,12 @@ export function EndForAll({ onEnd, ending, className }: { onEnd: () => void; end
 }
 
 /** Every control is labelled in text; an icon alone makes people guess. */
-function Control({ label, children, onClick, on, off, pressed, expanded, disabled, badge = 0, className }: {
+function Control({ label, children, onClick, on, open, off, pressed, expanded, disabled, badge = 0, className }: {
   label: string;
   children: ReactNode;
   onClick: () => void;
   on?: boolean;
+  open?: boolean;
   off?: boolean;
   pressed?: boolean;
   expanded?: boolean;
@@ -161,8 +162,9 @@ function Control({ label, children, onClick, on, off, pressed, expanded, disable
       aria-pressed={pressed}
       aria-expanded={expanded}
       className={cn(
-        'relative flex min-h-14 shrink-0 sm:min-w-18 flex-col items-center justify-center gap-1 rounded-lg px-1 text-xs sm:px-2 sm:text-sm hover:bg-raised disabled:opacity-50 [&_svg]:size-6',
+        'relative flex min-h-14 shrink-0 lg:min-w-18 flex-col items-center justify-center gap-1 rounded-lg px-1 text-xs sm:px-2 sm:text-sm hover:bg-raised disabled:opacity-50 [&_svg]:size-6',
         on && 'bg-accent text-accent-ink hover:bg-accent',
+        open && 'bg-raised ring-2 ring-accent ring-inset',
         off && 'text-danger',
         className,
       )}

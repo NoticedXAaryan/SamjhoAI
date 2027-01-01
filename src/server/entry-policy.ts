@@ -44,6 +44,11 @@ export function decideEntry(
   return meeting.waitingRoom ? 'wait' : 'admit';
 }
 
+/** Whether somebody may be connected to an open meeting. */
+export function mayBePresent(meeting: EntryMeeting, record: EntryRecord | null, personId: string) {
+  return personId === meeting.organizerId || record?.status === 'admitted';
+}
+
 /** Whether somebody may still add lines to the meeting's transcript. */
 export function mayWriteTranscript(
   meeting: EntryMeeting,
@@ -52,5 +57,5 @@ export function mayWriteTranscript(
   now: number,
 ) {
   if (meeting.status === 'ended' && now - (meeting.endedAt?.getTime() ?? 0) > TRANSCRIPT_GRACE_MS) return false;
-  return personId === meeting.organizerId || record?.status === 'admitted';
+  return mayBePresent(meeting, record, personId);
 }

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { answerKnock, getLobby, HostOnlyError, recentlyRemoved, requireHost, revokeEntry, updateRoomSettings } from '@/server/admission';
+import { admitWaiting, denyWaiting, getLobby, HostOnlyError, listRemoved, requireHost, revokeEntry, updateRoomSettings } from '@/server/admission';
 import { getSession } from '@/server/auth';
-import { muteLiveKitMicrophone, removeLiveKitParticipant } from '@/server/livekit';
+import { muteLiveKitMicrophone, removeIfPresent, removeLiveKitParticipant } from '@/server/livekit';
 import { HostActionSchema, RoomNameSchema } from '@/shared/validation';
 
 export const dynamic = 'force-dynamic';
@@ -27,11 +27,11 @@ async function handle({ params }: Context, change?: (roomName: string, hostId: s
   }
 }
 
-/** Polled by the host's page, which also keeps removed people out while their media token is still valid. */
+/** Polled by the host's page. The webhook keeps removed people out; this covers a missed one. */
 export function GET(_req: NextRequest, context: Context) {
   return handle(context, async (roomName, hostId) => {
-    const removed = await recentlyRemoved(roomName, hostId);
-    await Promise.all(removed.map((id) => removeLiveKitParticipant(roomName, id))).catch((error) => {
+    const removed = await listRemoved(roomName, hostId);
+    await removeIfPresent(roomName, removed).catch((error) => {
       console.error('Removed participants could not be checked:', error);
     });
   });
@@ -45,8 +45,9 @@ export async function POST(req: NextRequest, context: Context) {
   return handle(context, async (roomName, hostId) => {
     switch (input.action) {
       case 'admit':
+        return admitWaiting(roomName, hostId, input.participantId, input.displayName);
       case 'deny':
-        return answerKnock(roomName, hostId, input.participantId, input.action === 'admit');
+        return denyWaiting(roomName, hostId, input.participantId);
       case 'settings':
         return updateRoomSettings(roomName, hostId, { waitingRoom: input.waitingRoom, locked: input.locked });
       case 'remove':

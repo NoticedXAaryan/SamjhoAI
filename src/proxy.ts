@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { auth, CLIENT_ADDRESS_HEADER } from '@/server/auth';
 import { contentSecurityPolicy } from '@/server/content-security-policy';
-import { getPublicLiveKitUrl } from '@/server/env';
+import { getAuthEnvironment, getPublicLiveKitUrl } from '@/server/env';
 import { clientAddress, limitFor, RateLimiter } from '@/server/rate-limit';
 import { isProtectedPath } from '@/shared/route-access';
 
@@ -44,6 +44,12 @@ async function respond(request: NextRequest, address: string, proceed: () => Nex
       status: 429,
       headers: { 'Retry-After': '60' },
     });
+  }
+
+  const origin = request.headers.get('origin');
+  const siteOrigin = new URL(getAuthEnvironment().BETTER_AUTH_URL ?? request.url).origin;
+  if (pathname.startsWith('/api/') && request.method !== 'GET' && origin && origin !== siteOrigin) {
+    return new NextResponse('Requests from other websites are not accepted.', { status: 403 });
   }
 
   const isAuthPage = pathname === '/sign-in' || pathname === '/sign-up';

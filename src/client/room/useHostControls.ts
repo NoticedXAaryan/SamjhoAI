@@ -6,7 +6,8 @@ import type { LobbyState } from '@/shared/types';
 const POLL_MS = 3_000;
 
 export type HostAction =
-  | { action: 'admit' | 'deny' | 'remove' | 'mute'; participantId: string }
+  | { action: 'admit'; participantId: string; displayName: string }
+  | { action: 'deny' | 'remove' | 'mute'; participantId: string }
   | { action: 'settings'; waitingRoom?: boolean; locked?: boolean };
 
 /** The state of the door, and the controls for it. Idle for anyone who is not the host. */

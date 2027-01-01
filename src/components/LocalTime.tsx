@@ -13,8 +13,13 @@ const subscribe = () => () => {};
 export function LocalTime({ value, format }: { value: number; format: keyof typeof formats }) {
   const text = useSyncExternalStore(
     subscribe,
-    () => new Date(value).toLocaleString(undefined, formats[format]),
+    () => {
+      const date = new Date(value);
+      return Number.isNaN(date.getTime()) ? '' : date.toLocaleString(undefined, formats[format]);
+    },
     () => '',
   );
-  return <time dateTime={new Date(value).toISOString()}>{text}</time>;
+  // Chat times come from the sender, who can send anything.
+  const date = new Date(value);
+  return <time dateTime={Number.isNaN(date.getTime()) ? undefined : date.toISOString()}>{text}</time>;
 }

@@ -45,7 +45,7 @@ export function ChatPanel({ chat, onClose }: { chat: ReturnType<typeof useChat>;
               <span className="font-bold" style={{ color: speakerColor(speakers, message.from?.identity ?? '') }}>
                 {message.from?.name || 'Participant'}
               </span>
-              <span className="text-sm text-muted"><LocalTime value={message.timestamp} format="time" /></span>
+              <span className="shrink-0 text-sm whitespace-nowrap text-muted"><LocalTime value={message.timestamp} format="time" /></span>
             </p>
             <p className="break-words whitespace-pre-wrap">{message.message}</p>
           </div>

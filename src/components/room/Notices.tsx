@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { useConnectionState } from '@livekit/components-react';
+import { useConnectionState, useParticipants } from '@livekit/components-react';
 import { ConnectionState } from 'livekit-client';
 import { useCaptions } from '@/client/captions/CaptionProvider';
 import type { HostControls } from '@/client/room/useHostControls';
@@ -15,15 +15,20 @@ interface Props {
   captioningSpeech: boolean;
   onStopCaptioning: () => void;
   speechError: string;
+  /** This person is reading captions. */
+  reading: boolean;
   problem: string;
   onDismissProblem: () => void;
 }
 
 /** One place, in a fixed order, for everything the room needs to tell somebody. */
 export function Notices(props: Props) {
-  const { host, onShowWaiting, captioningSpeech, onStopCaptioning, speechError, problem, onDismissProblem } = props;
+  const { host, onShowWaiting, captioningSpeech, onStopCaptioning, speechError, reading, problem, onDismissProblem } = props;
   const connection = useConnectionState();
-  const { neededBy, saveStatus } = useCaptions();
+  const { neededBy, uncaptioned, saveStatus } = useCaptions();
+  const missing = useParticipants()
+    .filter(({ identity }) => reading && uncaptioned.includes(identity))
+    .map(({ name }) => name || 'Participant');
   const waiting = host.lobby?.waiting ?? [];
 
   return (
@@ -48,6 +53,12 @@ export function Notices(props: Props) {
       {speechError && <Notice alert>{speechError}</Notice>}
       {saveStatus === 'delayed' && <Notice>Captions are live, but the transcript is not saving. Still trying.</Notice>}
       {saveStatus === 'failed' && <Notice alert>Some of your lines could not be saved to the transcript.</Notice>}
+      {missing.length > 0 && (
+        <Notice>
+          {new Intl.ListFormat('en').format(missing)} {missing.length === 1 ? 'is' : 'are'} not being captioned. Speech
+          needs Chrome or Edge, and permission from whoever is speaking.
+        </Notice>
+      )}
       {captioningSpeech && neededBy.length > 0 && (
         <Notice action={<Button size="sm" variant="secondary" onClick={onStopCaptioning}>Stop captioning me</Button>}>
           Your speech is being captioned for {new Intl.ListFormat('en').format(neededBy)}.

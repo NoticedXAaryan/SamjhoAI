@@ -27,6 +27,12 @@ export function SignsPanel({ signs, preferences, onChange, onClose }: Props) {
           checked={preferences.handSigns}
           onChange={(handSigns) => onChange({ ...preferences, handSigns })}
         />
+        <Switch
+          label="Spell words with the ASL alphabet"
+          hint="Hold each letter until it appears, then lower your hand to send the word. Other signs are paused meanwhile."
+          checked={preferences.spelling}
+          onChange={(spelling) => onChange({ ...preferences, spelling, handSigns: preferences.handSigns || spelling })}
+        />
         <section className="space-y-3">
           <h3 className="border-b pb-1 text-muted">Your own signs</h3>
           {signs.state === 'ready'

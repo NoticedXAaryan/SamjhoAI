@@ -120,6 +120,16 @@ export async function joinAsGuest(page: Page, path: string, name: string) {
   await page.getByRole('button', { name: 'Join meeting' }).click();
 }
 
+/** The server's next answer to this person's request to join, media token and all. */
+export async function keepToken(page: Page) {
+  return (await page.waitForResponse((response) => response.url().endsWith('/api/livekit/token') && response.ok())).text();
+}
+
+/** Skips the server's check, as somebody would who kept their token and connects with a program of their own. */
+export async function reuseToken(page: Page, body: string) {
+  await page.route('**/api/livekit/token', (route) => route.fulfill({ contentType: 'application/json', body }));
+}
+
 export async function expectAccessible(page: Page) {
   const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
   expect(violations.map(({ id, nodes }) => ({ id, nodes: nodes.map((node) => node.html) }))).toEqual([]);

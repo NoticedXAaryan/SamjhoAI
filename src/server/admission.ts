@@ -1,7 +1,7 @@
 import 'server-only';
 import type { LobbyState } from '@/shared/types';
 import { db } from './db';
-import { decideEntry, mayWriteTranscript, type AdmissionStatus, type EntryRefusal } from './entry-policy';
+import { decideEntry, mayBePresent, mayWriteTranscript, type AdmissionStatus, type EntryRefusal } from './entry-policy';
 import type { Person } from './participant';
 
 /** Waiting people poll every few seconds; anyone quieter than this has closed the tab. */
@@ -19,6 +19,8 @@ export class HostOnlyError extends Error {
     this.name = 'HostOnlyError';
   }
 }
+
+const waitingSince = () => ({ gte: new Date(Date.now() - WAITING_PRESENCE_MS) });
 
 const recordKey = (meetingId: string, participantId: string) => ({
   meetingId_participantId: { meetingId, participantId },
@@ -81,7 +83,7 @@ export async function getLobby(roomName: string, hostId: string): Promise<LobbyS
     where: {
       meetingId: meeting.id,
       status: 'pending',
-      lastSeenAt: { gte: new Date(Date.now() - WAITING_PRESENCE_MS) },
+      lastSeenAt: waitingSince(),
     },
     orderBy: { createdAt: 'asc' },
     take: MAX_WAITING_SHOWN,
@@ -90,11 +92,20 @@ export async function getLobby(roomName: string, hostId: string): Promise<LobbyS
   return { waitingRoom: meeting.waitingRoom, locked: meeting.locked, waiting };
 }
 
-export async function answerKnock(roomName: string, hostId: string, participantId: string, admit: boolean) {
+/** The name is the one the host saw: somebody who changes it while waiting has not been let in. */
+export async function admitWaiting(roomName: string, hostId: string, participantId: string, displayName: string) {
+  const meeting = await requireHost(roomName, hostId);
+  await db.meetingParticipant.updateMany({
+    where: { meetingId: meeting.id, participantId, displayName, status: 'pending' },
+    data: { status: 'admitted' },
+  });
+}
+
+export async function denyWaiting(roomName: string, hostId: string, participantId: string) {
   const meeting = await requireHost(roomName, hostId);
   await db.meetingParticipant.updateMany({
     where: { meetingId: meeting.id, participantId, status: 'pending' },
-    data: { status: admit ? 'admitted' : 'denied' },
+    data: { status: 'denied' },
   });
 }
 
@@ -103,12 +114,12 @@ export async function updateRoomSettings(
   hostId: string,
   settings: { waitingRoom?: boolean; locked?: boolean },
 ) {
-  const meeting = await requireHost(roomName, hostId);
-  await db.meeting.update({ where: { id: meeting.id }, data: settings });
-  if (settings.waitingRoom === false) {
-    // Nobody would be left to answer the people already waiting.
+  const { id } = await requireHost(roomName, hostId);
+  const meeting = await db.meeting.update({ where: { id }, data: settings });
+  if (!meeting.waitingRoom && !meeting.locked) {
+    // The door is open now, so nobody should be left waiting at it.
     await db.meetingParticipant.updateMany({
-      where: { meetingId: meeting.id, status: 'pending' },
+      where: { meetingId: id, status: 'pending', lastSeenAt: waitingSince() },
       data: { status: 'admitted' },
     });
   }
@@ -130,15 +141,19 @@ export async function transcriptMeetingId(roomName: string, personId: string) {
   return mayWriteTranscript(meeting, record, personId, Date.now()) ? meeting.id : null;
 }
 
-/** Longer than a media token lasts, so nobody removed still holds a valid one afterwards. */
-const REMOVAL_ENFORCED_MS = 6 * 60_000;
-
-/** People who may still hold the media token they had when the host removed them. */
-export async function recentlyRemoved(roomName: string, hostId: string) {
+export async function listRemoved(roomName: string, hostId: string) {
   const meeting = await requireHost(roomName, hostId);
   const removed = await db.meetingParticipant.findMany({
-    where: { meetingId: meeting.id, status: 'removed', updatedAt: { gte: new Date(Date.now() - REMOVAL_ENFORCED_MS) } },
+    where: { meetingId: meeting.id, status: 'removed' },
     select: { participantId: true },
   });
   return removed.map(({ participantId }) => participantId);
+}
+
+/** Checks somebody who has just connected, since their media token may be older than the host's decision. */
+export async function checkPresence(roomName: string, personId: string): Promise<'allowed' | 'removed' | 'ended'> {
+  const meeting = await db.meeting.findUnique({ where: { roomName } });
+  if (!meeting || meeting.status === 'ended') return 'ended';
+  const record = await db.meetingParticipant.findUnique({ where: recordKey(meeting.id, personId) });
+  return mayBePresent(meeting, record, personId) ? 'allowed' : 'removed';
 }

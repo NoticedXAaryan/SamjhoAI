@@ -4,11 +4,14 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocalParticipant } from '@livekit/components-react';
 import type { LocalTrack } from 'livekit-client';
 import { useCaptions } from '@/client/captions/CaptionProvider';
-import { phraseFor, type SignPhrases } from '@/shared/gestures';
+import type { RoomPreferences } from '@/client/room/preferences';
+import { phraseFor } from '@/shared/gestures';
 import { toSpeechLocale } from '@/shared/languages';
+import { Alphabet } from './alphabet';
 import type { Reading } from './hands';
 import { SignEngine } from './sign-engine';
 import { SignReader, type Seen } from './sign-reader';
+import { Speller } from './speller';
 import { useTaughtSigns } from './taught-store';
 
 /** Fast enough to follow moving hands. */
@@ -30,6 +33,9 @@ export interface HandSigns {
   held: SignLabel | null;
   /** What was just sent, for a moment. */
   sent: SignLabel | null;
+  /** What has been spelled and not sent yet. */
+  draft: string;
+  undoLetter: () => void;
   camera: LocalTrack | undefined;
   /** Calls back with everything the camera sees, until the returned function is called. */
   watch: (onReading: (reading: Reading) => void) => () => void;
@@ -38,7 +44,9 @@ export interface HandSigns {
 }
 
 /** Sends a caption when the local camera sees a sign. */
-export function useHandSigns(enabled: boolean, language: string, phrases: SignPhrases): HandSigns {
+export function useHandSigns(
+  { handSigns: enabled, spelling, language, signPhrases: phrases }: Pick<RoomPreferences, 'handSigns' | 'spelling' | 'language' | 'signPhrases'>,
+): HandSigns {
   const { publish } = useCaptions();
   const { cameraTrack, isCameraEnabled } = useLocalParticipant();
   const camera = cameraTrack?.track as LocalTrack | undefined;
@@ -46,18 +54,21 @@ export function useHandSigns(enabled: boolean, language: string, phrases: SignPh
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [held, setHeld] = useState<SignLabel | null>(null);
   const [sent, setSent] = useState<SignLabel | null>(null);
+  const [draft, setDraft] = useState('');
   const active = enabled && isCameraEnabled && Boolean(camera);
 
   const watchers = useRef(new Set<(reading: Reading) => void>());
   const teaching = useRef(false);
+  const speller = useRef(new Speller());
   // Changing a phrase must not restart the engine.
-  const latest = useRef({ language, phrases, taught });
+  const latest = useRef({ language, phrases, taught, spelling });
   useEffect(() => {
-    latest.current = { language, phrases, taught };
-  }, [language, phrases, taught]);
+    latest.current = { language, phrases, taught, spelling };
+  }, [language, phrases, spelling, taught]);
 
   useEffect(() => {
     if (!active || !camera) return;
+    const { current: words } = speller;
     const video = document.createElement('video');
     video.muted = true;
     video.playsInline = true;
@@ -65,6 +76,7 @@ export function useHandSigns(enabled: boolean, language: string, phrases: SignPh
 
     let reader = new SignReader();
     let engine: SignEngine | null = null;
+    let alphabet: Alphabet | null = null;
     let stopped = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let sentTimer: ReturnType<typeof setTimeout> | undefined;
@@ -72,6 +84,12 @@ export function useHandSigns(enabled: boolean, language: string, phrases: SignPh
     const label = (seen: Seen): SignLabel => seen.kind === 'taught'
       ? { id: seen.sign.id, phrase: seen.sign.phrase }
       : { id: seen.sign.type, phrase: phraseFor(seen.sign, latest.current.phrases), picture: seen.sign.picture };
+
+    const announce = (sign: SignLabel) => {
+      setSent(sign);
+      clearTimeout(sentTimer);
+      sentTimer = setTimeout(() => setSent(null), SENT_SHOWN_MS);
+    };
 
     const send = (seen: Seen, confidence: number) => {
       const sign = label(seen);
@@ -86,17 +104,46 @@ export function useHandSigns(enabled: boolean, language: string, phrases: SignPh
         confidence,
         final: true,
       });
-      setSent(sign);
-      clearTimeout(sentTimer);
-      sentTimer = setTimeout(() => setSent(null), SENT_SHOWN_MS);
+      announce(sign);
+    };
+
+    let wordId = crypto.randomUUID();
+    let shownDraft = '';
+    const spell = (reading: Reading) => {
+      if (!alphabet) return;
+      const now = words.update(alphabet.read(reading)?.letter ?? null, reading.hands.length > 0, reading.time);
+      const content = now.finished ?? now.draft.trim();
+      if (content && (now.finished || content !== shownDraft)) {
+        // Readers see a word grow as it is spelled, as they would see it being signed.
+        publish({
+          id: wordId,
+          type: 'gesture',
+          content,
+          gestureType: 'spelled',
+          language: toSpeechLocale(latest.current.language),
+          confidence: 1,
+          final: Boolean(now.finished),
+        });
+      }
+      shownDraft = now.finished ? '' : content;
+      setDraft(now.draft);
+      if (!now.finished) return;
+      wordId = crypto.randomUUID();
+      announce({ id: 'spelled', phrase: now.finished });
     };
 
     const handle = (reading: Reading) => {
       watchers.current.forEach((onReading) => onReading(reading));
-      if (teaching.current) {
+      if (teaching.current || latest.current.spelling) {
         reader = new SignReader();
         setHeld(null);
+        if (!teaching.current) spell(reading);
         return;
+      }
+      if (shownDraft) {
+        words.clear();
+        shownDraft = '';
+        setDraft('');
       }
       const result = reader.update(reading, latest.current.taught);
       setHeld((shown) => (shown?.id === (result.held && label(result.held).id) ? shown : result.held && label(result.held)));
@@ -120,9 +167,10 @@ export function useHandSigns(enabled: boolean, language: string, phrases: SignPh
       setState('failed');
     };
 
-    SignEngine.start().then((started) => {
+    Promise.all([SignEngine.start(), Alphabet.asl()]).then(([started, letters]) => {
       if (stopped) return started.close();
       engine = started;
+      alphabet = letters;
       setState('ready');
       return run(started);
     }).catch(fail);
@@ -136,6 +184,8 @@ export function useHandSigns(enabled: boolean, language: string, phrases: SignPh
       setState('loading');
       setHeld(null);
       setSent(null);
+      setDraft('');
+      words.clear();
     };
   }, [active, camera, publish]);
 
@@ -146,10 +196,11 @@ export function useHandSigns(enabled: boolean, language: string, phrases: SignPh
       current.delete(onReading);
     };
   }, []);
+  const undoLetter = useCallback(() => speller.current.undo(), []);
   const setTeaching = useCallback((value: boolean) => {
     teaching.current = value;
   }, []);
 
   const shown = !enabled ? 'off' : !active ? 'no-camera' : state;
-  return { state: shown, held, sent, camera, watch, setTeaching };
+  return { state: shown, held, sent, draft, undoLetter, camera, watch, setTeaching };
 }

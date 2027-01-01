@@ -30,7 +30,7 @@ export function TranscriptLines({ lines, speakers }: Props) {
         <li key={index}>
           <p className="flex items-baseline justify-between gap-3">
             <span className="font-bold" style={{ color: speakerColor(order, turn[0].userId) }}>{turn[0].userName}</span>
-            <span className="text-sm text-muted"><LocalTime value={turn[0].timestamp} format="time" /></span>
+            <span className="shrink-0 text-sm whitespace-nowrap text-muted"><LocalTime value={turn[0].timestamp} format="time" /></span>
           </p>
           {turn.map((line, lineIndex) => (
             <p key={lineIndex} lang={line.language}>

@@ -24,11 +24,13 @@ export const MEMORY_MS = 4_500;
 
 export type Lesson = Pick<TaughtSign, 'tolerance' | 'examples'> | { problem: string };
 
+export const NOT_SEEN = 'Your hand was not in view the whole time. Move back a little and try again.';
+
 /** Learns a sign from separate recordings of it. */
 export function learn(takes: readonly (readonly Reading[])[]): Lesson {
   const examples = takes.map(movementFrom);
   if (!examples.every((example) => example !== null)) {
-    return { problem: 'Your hand was not in view the whole time. Move back a little and try again.' };
+    return { problem: NOT_SEEN };
   }
   const [first] = examples;
   if (examples.some((example) => example.hands !== first.hands || (example.duration === 0) !== (first.duration === 0))) {

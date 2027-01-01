@@ -16,6 +16,8 @@
     "migrate": "node --env-file=.env.local node_modules/prisma/build/index.js migrate deploy",
     "test": "vitest run",
     "test:watch": "vitest",
+    "alphabet:train": "node scripts/train-alphabet.mjs",
+    "alphabet:evaluate": "node scripts/train-alphabet.mjs evaluate",
     "test:e2e": "playwright test",
     "check": "npm run lint && npm run typecheck && npm test"
   },

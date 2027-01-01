@@ -9,7 +9,7 @@ describe('parsePreferences', () => {
   it('keeps valid choices', () => {
     const stored = {
       readCaptions: true, captionMySpeech: false, captionSize: 'xl', captionPosition: 'top',
-      handSigns: true, highContrast: true, language: 'hi',
+      handSigns: true, spelling: true, highContrast: true, language: 'hi',
       signPhrases: { thumbs_up: 'I agree' }, speakSigns: true,
     };
     expect(parsePreferences(JSON.stringify(stored))).toEqual(stored);

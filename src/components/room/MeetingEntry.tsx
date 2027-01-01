@@ -106,7 +106,7 @@ export function MeetingEntry({ roomName, title, serverUrl, accountName }: Props)
             <p role="alert" className="text-lg">{stage.departure.message}</p>
             <div className="flex gap-3">
               {stage.departure.canRejoin && <Button onClick={askAgain}>Try again</Button>}
-              <Button variant="secondary" onClick={leave}>{accountName ? 'Back to your meetings' : 'Leave'}</Button>
+              <Button variant="secondary" onClick={leave}>{accountName ? 'Back to your meetings' : 'Go to the home page'}</Button>
             </div>
           </>
         ) : (

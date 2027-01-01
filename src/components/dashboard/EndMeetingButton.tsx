@@ -21,7 +21,9 @@ export function EndMeetingButton({ roomName, title, started }: { roomName: strin
   return (
     <ConfirmDialog
       title={`${verb} “${title}”?`}
-      description="Its link stops working, and anyone in the meeting is disconnected."
+      description={started
+        ? 'Its link stops working, and anyone in the meeting is disconnected.'
+        : 'Its link stops working. Samjho does not tell the people you invited.'}
       confirmLabel={`${verb} meeting`}
       onConfirm={() => void end()}
     >

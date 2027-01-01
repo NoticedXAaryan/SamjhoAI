@@ -10,7 +10,9 @@ import {
 } from '@livekit/components-react';
 import { Track } from 'livekit-client';
 import { Pin, PinOff } from 'lucide-react';
+import { useCaptions } from '@/client/captions/CaptionProvider';
 import { initials } from '@/shared/initials';
+import { speakerColor } from '@/shared/speaker-color';
 
 interface Props {
   pinnedId: string | null;
@@ -21,6 +23,7 @@ interface Props {
 export function Tile({ pinnedId, onTogglePin }: Props) {
   const trackRef = useTrackRefContext();
   const { participant, source } = trackRef;
+  const { speakers } = useCaptions();
   const name = participant.name || 'Participant';
   const isScreen = source === Track.Source.ScreenShare;
   const pinned = pinnedId === participant.identity;
@@ -38,7 +41,7 @@ export function Tile({ pinnedId, onTogglePin }: Props) {
           {!isScreen && (
             <TrackMutedIndicator trackRef={{ participant, source: Track.Source.Microphone }} show="muted" />
           )}
-          <span className="lk-participant-name">{isScreen ? `${name}’s screen` : name}</span>
+          <span className="on-video lk-participant-name" style={{ color: speakerColor(speakers, participant.identity) }}>{isScreen ? `${name}’s screen` : name}</span>
         </div>
         <ConnectionQualityIndicator className="lk-participant-metadata-item" />
       </div>

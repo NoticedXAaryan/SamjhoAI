@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/test';
-import { expectAccessible, giveCamera, joinAsGuest, newPerson, signUp, startMeeting } from './helpers';
+import { expect, test, type Page } from '@playwright/test';
+import { expectAccessible, giveCamera, keepToken, reuseToken, joinAsGuest, newPerson, signUp, startMeeting } from './helpers';
 
 test('a guest is let in, reads the host, and the host keeps the transcript', async ({ browser }) => {
   const host = await newPerson(browser);
@@ -91,6 +91,7 @@ test('the host can mute, remove and lock people out', async ({ browser }) => {
   const host = await newPerson(browser);
   const guest = await newPerson(browser);
   const path = await startMeeting(host, { title: 'Open door', waitingRoom: false });
+  const token = keepToken(guest);
   await joinAsGuest(guest, path, 'Ravi');
   await expect(guest.getByRole('button', { name: 'Mute', exact: true })).toBeVisible();
   await host.getByRole('button', { name: 'People (2)' }).click();
@@ -115,6 +116,34 @@ test('the host can mute, remove and lock people out', async ({ browser }) => {
   await expect(guest.getByText('The host removed you from this meeting.')).toBeVisible();
   await joinAsGuest(guest, path, 'Ravi again');
   await expect(guest.getByText('The host removed you from this meeting.')).toBeVisible();
+
+  await test.step('a token from before does not help, even while the host is away', async () => {
+    await host.close();
+    await reuseToken(guest, await token);
+    await joinAsGuest(guest, path, 'Ravi');
+    await expect(guest.getByText('The host removed you from this meeting.')).toBeVisible();
+  });
+});
+
+test('an ended meeting cannot be carried on without the host', async ({ browser }) => {
+  const host = await newPerson(browser);
+  const guest = await newPerson(browser);
+  const path = await startMeeting(host, { title: 'Short meeting', waitingRoom: false });
+  const token = keepToken(guest);
+  await joinAsGuest(guest, path, 'Ravi');
+  await expect(guest.getByRole('button', { name: 'People (2)' })).toBeVisible();
+  await guest.goto('about:blank');
+  await reuseToken(guest, await token);
+  await joinAsGuest(guest, path, 'Ravi');
+  await expect(guest.getByRole('button', { name: 'People (2)' })).toBeVisible();
+
+  await guest.goto(path);
+  await guest.getByLabel('Your name').fill('Ravi');
+  await host.getByRole('button', { name: 'End for all' }).click();
+  await host.getByRole('button', { name: 'End meeting' }).click();
+  await host.waitForURL('**/transcript');
+  await guest.getByRole('button', { name: 'Join meeting' }).click();
+  await expect(guest.getByRole('heading', { name: 'You are not in the meeting' })).toBeVisible();
 });
 
 test('the API refuses people who have not been let in', async ({ browser }) => {
@@ -133,6 +162,10 @@ test('the API refuses people who have not been let in', async ({ browser }) => {
 
   await guest.goto(path);
   expect(await post(`${api}/transcript`, { lines })).toBe(401);
+  const fromElsewhere = await guest.request.post('/api/livekit/token', { headers: { origin: 'https://evil.example' }, data: {} });
+  expect(fromElsewhere.status()).toBe(403);
+  const forgedEvent = await guest.request.post('/api/livekit/webhook', { data: { event: 'participant_joined' } });
+  expect(forgedEvent.status()).toBe(401);
   await joinAsGuest(guest, path, 'Mallory');
   await expect(guest.getByRole('heading', { name: 'Waiting for the host' })).toBeVisible();
   expect(await post(`${api}/transcript`, { lines })).toBe(403);
@@ -140,6 +173,27 @@ test('the API refuses people who have not been let in', async ({ browser }) => {
 
   await signUp(guest, 'Mallory');
   expect(await post(`${api}/host`, { action: 'settings', waitingRoom: false })).toBe(403);
+});
+
+test('nobody can take the place of a line somebody else is about to save', async ({ browser }) => {
+  const host = await newPerson(browser);
+  const guest = await newPerson(browser);
+  const path = await startMeeting(host, { title: 'On the record', waitingRoom: false });
+  await joinAsGuest(guest, path, 'Mallory');
+  await expect(guest.getByRole('button', { name: 'People (2)' })).toBeVisible();
+  const save = (page: Page, id: string, content: string, timestamp = Date.now()) => page.evaluate(
+    async ([url, body]) => (await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body })).status,
+    [`/api/meetings/${path.split('/').pop()}/transcript`, JSON.stringify({
+      lines: [{ id, userId: 'x', userName: 'x', type: 'speech', content, language: 'en-US', confidence: 1, timestamp }],
+    })] as const,
+  );
+  const id = crypto.randomUUID();
+  expect(await save(guest, id, 'Nothing to see')).toBe(200);
+  expect(await save(host, id, 'The budget is approved')).toBe(200);
+  expect(await save(host, id, 'The budget is approved')).toBe(200);
+  expect(await save(guest, crypto.randomUUID(), 'Later', 1e300)).toBe(400);
+  await host.goto(`${path}/transcript`);
+  await expect(host.getByText('The budget is approved')).toHaveCount(1);
 });
 
 test('a hand held to the camera is seen by everyone, without captions', async ({ browser }) => {
@@ -158,11 +212,45 @@ test('a hand held to the camera is seen by everyone, without captions', async ({
   const popup = reader.getByRole('status', { name: 'Hand signs' });
   await expect(popup).toContainText('Hari: I agree');
 
+  await test.step('the sign does not cover anyone’s video', async () => {
+    const [video, sign] = await Promise.all([reader.getByRole('main').boundingBox(), popup.boundingBox()]);
+    expect(sign!.y).toBeGreaterThanOrEqual(video!.y + video!.height);
+  });
+
   await test.step('a hand that stays up is not sent again', async () => {
     await expect(popup).not.toContainText('I agree', { timeout: 20_000 });
     await reader.getByRole('button', { name: 'Transcript' }).click();
     await expect(reader.getByText('I agree')).toHaveCount(1);
   });
+});
+
+test('letters of the ASL alphabet become words', async ({ browser }) => {
+  const signer = await newPerson(browser);
+  await giveCamera(signer, 'fist');
+  const reader = await newPerson(browser);
+  const path = await startMeeting(signer, { title: 'Spelling', waitingRoom: false });
+  await joinAsGuest(reader, path, 'Asha');
+  await expect(reader.getByRole('button', { name: 'People (2)' })).toBeVisible();
+
+  await signer.getByRole('button', { name: 'Signs' }).click();
+  await signer.getByRole('switch', { name: 'Spell words with the ASL alphabet' }).click();
+  await expect(signer.getByText('Spelling: S')).toBeVisible({ timeout: 40_000 });
+  await expectAccessible(signer);
+  await expect(reader.getByRole('status', { name: 'Hand signs' })).toContainText('Hari: S');
+
+  await test.step('a letter can be taken back, and made again', async () => {
+    await signer.getByRole('button', { name: 'Undo letter' }).click();
+    await expect(signer.getByText('Spelling: S')).toBeHidden();
+    await signer.evaluate(() => window.fakeHand.show(false));
+    await signer.waitForTimeout(500);
+    await signer.evaluate(() => window.fakeHand.show(true));
+    await expect(signer.getByText('Spelling: S')).toBeVisible();
+  });
+
+  await signer.evaluate(() => window.fakeHand.show(false));
+  await expect(signer.getByText('Sent: S')).toBeVisible();
+  await reader.getByRole('button', { name: 'Transcript' }).click();
+  await expect(reader.getByRole('log')).toContainText('S');
 });
 
 test('somebody teaches Samjho a moving sign, and keeps it', async ({ browser }) => {
@@ -177,13 +265,17 @@ test('somebody teaches Samjho a moving sign, and keeps it', async ({ browser }) 
   await expectAccessible(signer);
 
   await signer.getByRole('button', { name: 'Teach this sign' }).click();
-  for (const take of [1, 2, 3]) {
-    await expect(signer.getByText(`Example ${take} of 3`)).toBeVisible();
+  const learned = signer.getByText('Learned “Good morning”.');
+  const countdown = signer.getByText(/example \d of 3/i);
+  // Three examples, and any that a busy machine could not follow are asked for again.
+  for (let take = 1; take <= 6; take++) {
+    await expect(countdown.or(learned)).toBeVisible();
+    if (await learned.isVisible()) break;
     await signer.evaluate(() => window.fakeHand.reset());
     await expect(signer.getByText('Sign now')).toBeVisible();
     await signer.evaluate((ms) => window.fakeHand.sweep(ms), 1_100 + take * 100);
   }
-  await expect(signer.getByText('Learned “Good morning”.')).toBeVisible();
+  await expect(learned).toBeVisible();
 
   const sent = signer.getByText('Sent: Good morning');
   const signAgain = async () => {
@@ -226,13 +318,50 @@ test('somebody can be pinned', async ({ browser }) => {
   await expect(pin).toBeFocused();
 });
 
-test('on a phone, every control is on screen', async ({ browser }) => {
+test('every control and every caption stays on screen, whatever the screen', async ({ browser }) => {
   const host = await newPerson(browser);
   await host.setViewportSize({ width: 360, height: 700 });
-  await startMeeting(host, { title: 'On the bus', waitingRoom: false });
-  for (const name of ['Mute', 'Stop video', 'Captions', 'Transcript', 'Chat', 'People (1)', 'Signs', 'Settings', 'Leave']) {
-    await expect(host.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 });
+  const isPageTooWide = () => host.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+
+  await signUp(host, 'Hari');
+  await host.getByLabel('Title').fill('On the bus');
+  await host.getByRole('button', { name: 'Start now' }).click();
+  await host.getByRole('switch', { name: 'I read captions' }).click();
+  expect(await isPageTooWide()).toBe(false);
+  await host.getByRole('button', { name: 'Join meeting' }).click();
+
+  for (const width of [360, 640, 768, 1024]) {
+    await host.setViewportSize({ width, height: 700 });
+    for (const name of ['Mute', 'Stop video', 'Captions', 'Transcript', 'Chat', 'People (1)', 'Signs', 'Settings', 'Leave']) {
+      await expect(host.getByRole('button', { name, exact: true }), `${name} at ${width}`).toBeInViewport({ ratio: 1 });
+    }
   }
+  await host.setViewportSize({ width: 700, height: 360 });
+  await expect(host.getByRole('button', { name: 'Leave' })).toBeInViewport({ ratio: 1 });
+  await expect(host.locator('.lk-participant-tile')).toBeInViewport({ ratio: 1 });
+  await host.setViewportSize({ width: 360, height: 700 });
+  const chat = host.getByRole('button', { name: 'Chat', exact: true });
+  await chat.click();
+  await expect(host.getByRole('heading', { name: 'Chat' })).toBeFocused();
+  const captions = host.getByRole('region', { name: 'Live captions' });
+  const [panel, band] = await Promise.all([host.getByRole('complementary').boundingBox(), captions.boundingBox()]);
+  expect(panel!.y + panel!.height).toBeLessThanOrEqual(band!.y);
+  await host.keyboard.press('Escape');
+  await expect(chat).toBeFocused();
+
   await host.getByRole('button', { name: 'People (1)' }).click();
   await expect(host.getByRole('button', { name: 'End for all' })).toBeInViewport({ ratio: 1 });
+});
+
+test('a reader is told when somebody’s speech is missing from the captions', async ({ browser }) => {
+  const host = await newPerson(browser);
+  const guest = await newPerson(browser);
+  const path = await startMeeting(host, { title: 'Half captioned', waitingRoom: false });
+  await joinAsGuest(guest, path, 'Asha');
+  await guest.getByRole('button', { name: 'Captions' }).click();
+  await host.getByRole('button', { name: 'Stop captioning me' }).click();
+  const notice = guest.getByText('Hari is not being captioned.');
+  await expect(notice).toBeVisible();
+  await host.getByRole('button', { name: 'Mute', exact: true }).click();
+  await expect(notice).toBeHidden();
 });

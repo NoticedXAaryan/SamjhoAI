@@ -1,5 +1,5 @@
 import 'server-only';
-import { AccessToken, RoomServiceClient, TrackSource, ServerError } from 'livekit-server-sdk';
+import { AccessToken, RoomServiceClient, ServerError, TrackSource, WebhookReceiver } from 'livekit-server-sdk';
 import { getLiveKitEnvironment } from './env';
 
 export interface LiveKitParticipantTokenInput {
@@ -11,9 +11,9 @@ export interface LiveKitParticipantTokenInput {
 }
 
 /**
- * The token only has to survive the initial connection: LiveKit refreshes it for
- * connected participants, and the app requests a new one for every retry. Keeping
- * it short limits how long a removed participant could reuse it.
+ * The token only has to survive the initial connection. LiveKit gives everybody
+ * who connects a fresh one that it alone controls, so a token is never proof that
+ * somebody may still be here: the webhook route checks each arrival instead.
  */
 const TOKEN_TTL = '5m';
 
@@ -42,6 +42,19 @@ export async function createLiveKitParticipantToken(input: LiveKitParticipantTok
   return token.toJwt();
 }
 
+/** LiveKit does not open rooms by itself, so a room that was ended stays closed. */
+export async function openLiveKitRoom(roomName: string) {
+  await roomService().createRoom({ name: roomName });
+}
+
+/** The event LiveKit sent, or null when the request is not really from our LiveKit server. */
+export async function readLiveKitEvent(body: string, authorization: string | null) {
+  const { LIVEKIT_API_KEY, LIVEKIT_API_SECRET } = getLiveKitEnvironment();
+  return new WebhookReceiver(LIVEKIT_API_KEY, LIVEKIT_API_SECRET)
+    .receive(body, authorization ?? undefined)
+    .catch(() => null);
+}
+
 function roomService() {
   const { LIVEKIT_API_KEY, LIVEKIT_API_SECRET, LIVEKIT_URL } = getLiveKitEnvironment();
   return new RoomServiceClient(LIVEKIT_URL, LIVEKIT_API_KEY, LIVEKIT_API_SECRET);
@@ -62,6 +75,17 @@ export async function deleteLiveKitRoom(roomName: string) {
 
 export async function removeLiveKitParticipant(roomName: string, participantId: string) {
   await ignoreMissing(roomService().removeParticipant(roomName, participantId));
+}
+
+/** Disconnects any of these people who are in the room. */
+export async function removeIfPresent(roomName: string, participantIds: string[]) {
+  if (participantIds.length === 0) return;
+  await ignoreMissing((async () => {
+    const present = await roomService().listParticipants(roomName);
+    await Promise.all(present
+      .filter(({ identity }) => participantIds.includes(identity))
+      .map(({ identity }) => removeLiveKitParticipant(roomName, identity)));
+  })());
 }
 
 export async function muteLiveKitMicrophone(roomName: string, participantId: string) {

@@ -4,7 +4,7 @@ import { getSession } from '@/server/auth';
 import { requestEntry } from '@/server/admission';
 import type { EntryRefusal } from '@/server/entry-policy';
 import { GUEST_COOKIE_NAME, upsertGuestSession } from '@/server/guest-session';
-import { createLiveKitParticipantToken } from '@/server/livekit';
+import { createLiveKitParticipantToken, openLiveKitRoom } from '@/server/livekit';
 import { DisplayNameSchema, RoomNameSchema } from '@/shared/validation';
 
 export const dynamic = 'force-dynamic';
@@ -52,6 +52,7 @@ export async function POST(req: NextRequest) {
 
     let response: NextResponse;
     if (entry.kind === 'admitted') {
+      await openLiveKitRoom(room);
       const token = await createLiveKitParticipantToken({
         roomName: room, participantId, participantName, isHost: entry.isHost, isGuest,
       });

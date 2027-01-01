@@ -13,12 +13,16 @@
   }
 }
 
+/* A phone on its side, or a page zoomed in a long way. */
+@custom-variant short (@media (max-height: 32rem));
+
 /*
  * Each colour is a light and dark pair, and `color-scheme` picks one. Every
  * text and background pair here meets WCAG AA in both.
  */
 :root,
-.night {
+.night,
+.on-video {
   --bg: light-dark(#ffffff, #12131f);
   --raised: light-dark(#f3f4f9, #1e2032);
   --line: light-dark(#d3d6e6, #3a3e5a);
@@ -45,6 +49,11 @@
 }
 
 :root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+/* Labels on video are dark in both themes, so their colours come from the dark one. */
+.on-video {
   color-scheme: dark;
 }
 
@@ -166,6 +175,21 @@
 /* Never crop: the edge of the picture is where a signer's hands are. */
 :root .lk-participant-tile .lk-participant-media-video {
   object-fit: contain;
+}
+
+/* Yellow with a dark line inside it shows against any picture and both themes. */
+:root .lk-participant-tile {
+  --lk-speaking-indicator-width: 4px;
+}
+
+:root .lk-participant-tile::after {
+  border-color: #ffd54a;
+  box-shadow: inset 0 0 0 2px #12131f;
+}
+
+/* Arrows that appear only under a mouse cannot be found by touch. */
+:root .lk-pagination-control {
+  opacity: 1;
 }
 
 /* Labels sit on video, so they keep their own colours. */
