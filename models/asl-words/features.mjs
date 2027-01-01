@@ -1,6 +1,6 @@
 // Turns joints into what the network is given, several times over with small changes.
 //
-//   node models/asl-words/features.mjs <folder with *.jsonl from extract.mjs> <folder to write to> [changes per clip]
+//   node models/asl-words/features.mjs <folder from extract.py> <folder to write to> [changes per clip]
 import { createReadStream, createWriteStream, readdirSync, writeFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { STEPS, WIDTH, wordFeatures } from '../../src/client/signs/word-features.ts';

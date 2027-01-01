@@ -70,7 +70,7 @@ def train(values, labels, seed):
     tuner = optax.chain(optax.clip_by_global_norm(1.0), optax.adamw(optax.warmup_cosine_decay_schedule(0, 2e-3, total // 20, total, 2e-5), weight_decay=0.02))
     model = start(jax.random.PRNGKey(seed))
     state = tuner.init(model)
-    rate = 0.999
+    rate = 1 - 1 / max(10, total // 20)  # Averages about the last twentieth, however long the training.
     average = model
 
     @jax.jit
@@ -108,6 +108,8 @@ def report(name, chance, labels):
     print(f'{name}: {len(labels)} signs, right {100 * (guess == labels).mean():.1f}%, among the first three {100 * (place < 3).mean():.1f}%')
     for least in (0.3, 0.4, 0.5, 0.6, 0.7, 0.8):
         kept = sure >= least
+        if not kept.any():
+            continue
         print(f'  at least {least} sure: answers {100 * kept.mean():.0f}%, right {100 * (guess == labels)[kept].mean():.1f}%')
     per = sorted((100 * (guess == labels)[labels == at].mean(), words[at]) for at in set(labels))
     print('  weakest:', ', '.join(f'{word} {right:.0f}%' for right, word in per[:25]))
