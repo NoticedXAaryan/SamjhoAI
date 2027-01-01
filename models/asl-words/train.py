@@ -17,7 +17,7 @@ import optax
 
 FOLDER = sys.argv[1]
 EPOCHS = int(sys.argv[2]) if len(sys.argv) > 2 else 60
-CHANNELS, BLOCKS, KERNEL, BATCH = 160, 3, 5, 128
+CHANNELS, BLOCKS, KERNEL, BATCH = 256, 3, 5, 128
 MODEL = 'src/client/signs/asl-words.json'
 
 about = json.load(open(f'{FOLDER}/clips.json'))

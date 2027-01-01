@@ -32,7 +32,7 @@ Open http://localhost:3000, create an account and start a meeting. To be your ow
 - Speakers are captioned only in Chrome and Edge, which send audio to their maker's speech service. Reading captions works in any modern browser.
 - Automatic captions make mistakes. Do not rely on them alone for medical, legal or exam settings.
 - Hand signs are recognised one at a time, from the hands alone. This is not sign-language interpretation.
-- American Sign Language is read as single words and letters, not sentences. For people it has never seen, it names the right word three times in four, and asks when it is unsure. [How well it reads words](models/asl-words/README.md) and [letters](models/asl-alphabet/README.md).
+- American Sign Language is read as single words and letters, not sentences. For people it has never seen, it names the right word four times in five, and asks when it is unsure. [How well it reads words](models/asl-words/README.md) and [letters](models/asl-alphabet/README.md).
 - There is no email verification, recording or translation yet.
 
 ## Documentation

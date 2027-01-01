@@ -8,20 +8,20 @@ Measured on 1,395 recordings of 8 people who were not in the training, with the 
 
 | The network is at least | Signs it answers | Right when it answers |
 |---|---|---|
-| anything | 100% | 75.1% |
-| 30% sure | 81% | 84.6% |
-| 40% sure | 70% | 88.8% |
-| 50% sure (used by the app) | 61% | 92.8% |
-| 60% sure | 50% | 96.3% |
-| 70% sure | 41% | 97.9% |
+| anything | 100% | 81.5% |
+| 30% sure | 87% | 88.0% |
+| 40% sure | 81% | 90.9% |
+| 50% sure (used by the app) | 73% | 93.3% |
+| 60% sure | 64% | 96.2% |
+| 70% sure | 56% | 97.7% |
 
-The right sign is among its first three guesses 91.1% of the time. It learned from about 45 recordings of each sign, by 31 people.
+The right sign is among its first three guesses 93.4% of the time. It learned from about 90 recordings of each sign, by 31 people.
 
 Chance would be right 0.4% of the time. From 50% sure, the app writes the word down. Below that it shows up to three words to choose from.
 
 **Expect less in a meeting.** The recordings are single signs, made facing a phone at arm's length. Nobody has yet measured signs made in conversation, at a desk or in poor light.
 
-Weakest in the test: beside, mouth, there, chin, fish, mom, ride and tooth, each right at most once in six tries. Some of these look the same to a model that sees hands and the place of the face, but not lips, eyes or expression.
+Weakest in the test: chin, beside, go, sticky, there and tooth, each right a third of the time or less. Some of these look the same to a model that sees hands and the place of the face, but not lips, eyes or expression.
 
 This reads one word at a time. It does not understand ASL grammar, and a list of words is not a translation.
 
@@ -34,7 +34,7 @@ pip install mediapipe jax optax numpy
 ```
 
 ```bash
-python models/asl-words/extract.py joints 4
+python models/asl-words/extract.py joints 8
 ```
 
 downloads recordings, runs the app's own hand and face models over them, and keeps only where the joints were. It goes on where it stopped.
