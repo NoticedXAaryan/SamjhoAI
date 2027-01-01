@@ -1,6 +1,9 @@
 import { HAND_SIGNS, MAX_PHRASE_LENGTH, type SignPhrases } from '@/shared/gestures';
 import { isSpeechLanguage } from '@/shared/languages';
 
+/** What hands are read as: built-in and taught signs, words of ASL, or letters of its alphabet. */
+export type SignMode = 'signs' | 'words' | 'letters';
+
 export interface RoomPreferences {
   /** Show captions, and ask everyone else in the room to be captioned. */
   readCaptions: boolean;
@@ -9,8 +12,7 @@ export interface RoomPreferences {
   captionSize: 'md' | 'lg' | 'xl';
   captionPosition: 'top' | 'bottom';
   handSigns: boolean;
-  /** Read the hands as the letters of the ASL alphabet instead of as whole signs. */
-  spelling: boolean;
+  signMode: SignMode;
   /** What this person's signs say, where they have changed it. */
   signPhrases: SignPhrases;
   /** Read other people's signs aloud. */
@@ -27,7 +29,7 @@ export const defaultPreferences: RoomPreferences = {
   captionSize: 'md',
   captionPosition: 'bottom',
   handSigns: false,
-  spelling: false,
+  signMode: 'signs',
   signPhrases: {},
   speakSigns: false,
   highContrast: false,
@@ -57,7 +59,7 @@ export function parsePreferences(raw: string | null): RoomPreferences {
     captionSize: stored.captionSize === 'lg' || stored.captionSize === 'xl' ? stored.captionSize : 'md',
     captionPosition: stored.captionPosition === 'top' ? 'top' : 'bottom',
     handSigns: stored.handSigns === true,
-    spelling: stored.spelling === true,
+    signMode: stored.signMode === 'words' || stored.signMode === 'letters' ? stored.signMode : 'signs',
     signPhrases: parsePhrases(stored.signPhrases),
     speakSigns: stored.speakSigns === true,
     highContrast: stored.highContrast === true,

@@ -7,8 +7,10 @@ import { Switch } from '@/components/ui/Switch';
 import { cn } from '@/shared/cn';
 import { HAND_SIGNS, MAX_PHRASE_LENGTH } from '@/shared/gestures';
 import { SidePanel } from './SidePanel';
+import { signModes } from './SignBars';
 import { TaughtSigns } from './TaughtSigns';
 import { TeachSign } from './TeachSign';
+import { WordList } from './WordList';
 
 interface Props {
   signs: HandSigns;
@@ -27,12 +29,22 @@ export function SignsPanel({ signs, preferences, onChange, onClose }: Props) {
           checked={preferences.handSigns}
           onChange={(handSigns) => onChange({ ...preferences, handSigns })}
         />
-        <Switch
-          label="Spell words with the ASL alphabet"
-          hint="Hold each letter until it appears, then lower your hand to send the word. Other signs are paused meanwhile."
-          checked={preferences.spelling}
-          onChange={(spelling) => onChange({ ...preferences, spelling, handSigns: preferences.handSigns || spelling })}
-        />
+        <fieldset>
+          <legend className="font-semibold">Read my hands as</legend>
+          {signModes.map(({ mode, label, hint }) => (
+            <label key={mode} className="mt-2 flex min-h-11 items-start gap-3">
+              <input
+                type="radio"
+                name="sign-mode"
+                className="mt-1 size-5 shrink-0 accent-accent"
+                checked={preferences.signMode === mode}
+                onChange={() => onChange({ ...preferences, signMode: mode, handSigns: true })}
+              />
+              <span>{label}<span className="block text-sm text-muted">{hint}</span></span>
+            </label>
+          ))}
+        </fieldset>
+        {preferences.signMode === 'words' && <WordList />}
         <section className="space-y-3">
           <h3 className="border-b pb-1 text-muted">Your own signs</h3>
           <TeachSign signs={signs} />

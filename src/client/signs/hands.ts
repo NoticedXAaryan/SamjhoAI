@@ -1,4 +1,5 @@
 import type { HandSign } from '@/shared/gestures';
+import type { Face } from './word-features';
 
 export interface Point {
   x: number;
@@ -18,6 +19,8 @@ export interface Reading {
   hands: Hand[];
   /** The built-in handshape, if it is one of the seven. */
   guess: { sign: HandSign; score: number } | null;
+  /** Only looked for now and then, and only to read words: many differ in where they are made. */
+  face?: Face | null;
 }
 
 const WRIST = 0;

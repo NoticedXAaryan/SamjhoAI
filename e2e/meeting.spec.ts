@@ -233,7 +233,7 @@ test('letters of the ASL alphabet become words', async ({ browser }) => {
   await expect(reader.getByRole('button', { name: 'People (2)' })).toBeVisible();
 
   await signer.getByRole('button', { name: 'Signs' }).click();
-  await signer.getByRole('switch', { name: 'Spell words with the ASL alphabet' }).click();
+  await signer.getByRole('radio', { name: 'ASL letters' }).click();
   await expect(signer.getByText('Spelling: S')).toBeVisible({ timeout: 40_000 });
   await expectAccessible(signer);
   await expect(reader.getByRole('status', { name: 'Hand signs' })).toContainText('Hari: S');
@@ -251,6 +251,22 @@ test('letters of the ASL alphabet become words', async ({ browser }) => {
   await expect(signer.getByText('Sent: S')).toBeVisible();
   await reader.getByRole('button', { name: 'Transcript' }).click();
   await expect(reader.getByRole('log')).toContainText('S');
+});
+
+test('ASL words can be chosen, and say what they are', async ({ browser }) => {
+  const signer = await newPerson(browser);
+  await giveCamera(signer, 'fist');
+  await startMeeting(signer, { title: 'Words', waitingRoom: false });
+  await signer.getByRole('button', { name: 'Signs' }).click();
+  await signer.getByRole('radio', { name: 'ASL words' }).click();
+  await expect(signer.getByText('Sign a word, then lower your hands.')).toBeVisible({ timeout: 40_000 });
+  await signer.getByText('Words it knows').click();
+  await expect(signer.getByText('grandma, grandpa')).toBeVisible();
+  await expectAccessible(signer);
+
+  await signer.getByLabel('Read my hands as', { exact: true }).selectOption('My signs');
+  await expect(signer.getByText('Sent: ✊ Please wait')).toBeVisible();
+  await expect(signer.getByRole('radio', { name: 'My signs' })).toBeChecked();
 });
 
 test('somebody teaches Samjho a moving sign, and keeps it', async ({ browser }) => {

@@ -238,8 +238,8 @@ function RoomContent({ roomName, access, preferences, onPreferencesChange, probl
       {preferences.handSigns && (
         <OwnSigns
           signs={signs}
-          spelling={preferences.spelling}
-          onSpellingChange={(spelling) => onPreferencesChange({ ...preferences, spelling })}
+          mode={preferences.signMode}
+          onModeChange={(signMode) => onPreferencesChange({ ...preferences, signMode })}
         />
       )}
 

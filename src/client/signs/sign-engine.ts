@@ -37,15 +37,16 @@ export class SignEngine {
     });
   }
 
-  async read(video: HTMLVideoElement): Promise<Reading> {
+  async read(video: HTMLVideoElement, findFace = false): Promise<Reading> {
     const time = performance.now();
     const aspect = video.videoWidth / video.videoHeight;
     const height = Math.min(FRAME_HEIGHT, video.videoHeight);
     const frame = await createImageBitmap(video, { resizeHeight: height, resizeWidth: Math.round(height * aspect) });
-    const { landmarks, handedness, gestures } = await this.ask(frame, time);
+    const { landmarks, handedness, gestures, face } = await this.ask(frame, time, findFace);
     return {
       time,
       guess: signFrom(gestures),
+      face: face && { x: face.x / height, y: face.y / height, width: face.width / height },
       hands: landmarks.map((points, index) => ({
         side: handedness[index][0].categoryName === 'Left' ? 'left' : 'right',
         // One unit is the height of the picture in every direction.
@@ -54,12 +55,12 @@ export class SignEngine {
     };
   }
 
-  private ask(frame: ImageBitmap, time: number) {
+  private ask(frame: ImageBitmap, time: number, findFace: boolean) {
     let timer: ReturnType<typeof setTimeout>;
     return new Promise<HandsFound>((resolve, reject) => {
       this.waiting = { resolve, reject };
       timer = setTimeout(() => reject(new Error('The worker did not answer.')), LONGEST_READ_MS);
-      this.worker.postMessage({ frame, time }, [frame]);
+      this.worker.postMessage({ frame, time, findFace }, [frame]);
     }).finally(() => clearTimeout(timer));
   }
 }

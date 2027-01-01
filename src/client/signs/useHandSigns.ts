@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocalParticipant } from '@livekit/components-react';
 import type { LocalTrack } from 'livekit-client';
 import { useCaptions } from '@/client/captions/CaptionProvider';
-import type { RoomPreferences } from '@/client/room/preferences';
+import type { RoomPreferences, SignMode } from '@/client/room/preferences';
 import { phraseFor } from '@/shared/gestures';
 import { toSpeechLocale } from '@/shared/languages';
 import { Alphabet } from './alphabet';
@@ -13,18 +13,24 @@ import { SignEngine } from './sign-engine';
 import { SignReader, type Seen } from './sign-reader';
 import { Speller } from './speller';
 import { useTaughtSigns } from './taught-store';
+import { WordNetwork } from './word-network';
+import { WordWriter } from './word-writer';
 
 /** Fast enough to follow moving hands. */
 const READ_EVERY_MS = 50;
 /** Rest between readings however slow they are, which leaves the computer time for the call itself. */
 const SHORTEST_PAUSE_MS = 12;
 const SENT_SHOWN_MS = 2_000;
+/** A head moves little, so it need not be looked for in every picture. */
+const FIND_FACE_EVERY_MS = 250;
 /** One picture can fail for no lasting reason. This many in a row mean that the engine has to be started again. */
 const MOST_FAILURES = 5;
 /** After a lesson the hand is still up. It has to be lowered for this long before signs are sent. */
 const LOWERED_MS = 300;
 /** Some people always have a hand in view. */
 const LONGEST_LOWERING_MS = 5_000;
+
+const NO_CHOICES: string[] = [];
 
 export interface SignLabel {
   id: string;
@@ -39,9 +45,15 @@ export interface HandSigns {
   held: (SignLabel & { done: boolean }) | null;
   /** What was just sent, for a moment. */
   sent: SignLabel | null;
-  /** What has been spelled and not sent yet. */
+  /** What has been signed in words or letters and not sent yet. */
   draft: string;
-  undoLetter: () => void;
+  /** Takes back the last word or letter. */
+  undo: () => void;
+  /** Words to choose from, when it was not clear which one was signed. */
+  choices: string[];
+  choose: (word: string) => void;
+  /** The last sign could have been any word. */
+  unclear: boolean;
   camera: LocalTrack | undefined;
   /** Calls back with everything the camera sees, until the returned function is called. */
   watch: (onReading: (reading: Reading) => void) => () => void;
@@ -53,7 +65,7 @@ export interface HandSigns {
 
 /** Sends a caption when the local camera sees a sign. */
 export function useHandSigns(
-  { handSigns: enabled, spelling, language, signPhrases: phrases }: Pick<RoomPreferences, 'handSigns' | 'spelling' | 'language' | 'signPhrases'>,
+  { handSigns: enabled, signMode, language, signPhrases: phrases }: Pick<RoomPreferences, 'handSigns' | 'signMode' | 'language' | 'signPhrases'>,
 ): HandSigns {
   const { publish } = useCaptions();
   const { cameraTrack, isCameraEnabled } = useLocalParticipant();
@@ -64,20 +76,22 @@ export function useHandSigns(
   const [held, setHeld] = useState<HandSigns['held']>(null);
   const [sent, setSent] = useState<SignLabel | null>(null);
   const [draft, setDraft] = useState('');
+  const [choices, setChoices] = useState(NO_CHOICES);
+  const [unclear, setUnclear] = useState(false);
   const active = enabled && isCameraEnabled && Boolean(camera);
 
   const watchers = useRef(new Set<(reading: Reading) => void>());
   const teaching = useRef(false);
   const speller = useRef(new Speller());
+  const writer = useRef<WordWriter | null>(null);
   // Changing a phrase must not restart the engine.
-  const latest = useRef({ language, phrases, taught, spelling });
+  const latest = useRef({ language, phrases, taught, signMode });
   useEffect(() => {
-    latest.current = { language, phrases, taught, spelling };
-  }, [language, phrases, spelling, taught]);
+    latest.current = { language, phrases, taught, signMode };
+  }, [language, phrases, signMode, taught]);
 
   useEffect(() => {
     if (!active || !camera) return;
-    const { current: words } = speller;
     const video = document.createElement('video');
     video.muted = true;
     video.playsInline = true;
@@ -117,20 +131,18 @@ export function useHandSigns(
       announce(sign);
     };
 
-    let wordId = crypto.randomUUID();
+    let messageId = crypto.randomUUID();
     let shownDraft = '';
-    const spell = (reading: Reading) => {
-      if (!alphabet) return;
-      const now = words.update(alphabet.read(reading)?.letter ?? null, reading.hands.length > 0, reading.time);
+    /** Readers see a message grow as it is signed, and it is final once the hands are down. */
+    const write = (now: { draft: string; finished: string | null }, gestureType: 'spelled' | 'words') => {
       const content = now.finished ?? now.draft.trim();
       if (content && (now.finished || content !== shownDraft)) {
-        // Readers see a word grow as it is spelled, as they would see it being signed.
         publish({
-          id: wordId,
+          id: messageId,
           type: 'gesture',
           content,
-          gestureType: 'spelled',
-          language: toSpeechLocale(latest.current.language),
+          gestureType,
+          language: 'en-US',
           confidence: 1,
           final: Boolean(now.finished),
         });
@@ -138,8 +150,37 @@ export function useHandSigns(
       shownDraft = now.finished ? '' : content;
       setDraft(now.draft);
       if (!now.finished) return;
-      wordId = crypto.randomUUID();
-      announce({ id: 'spelled', phrase: now.finished });
+      messageId = crypto.randomUUID();
+      setDraft('');
+      announce({ id: gestureType, phrase: now.finished });
+    };
+
+    const spell = (reading: Reading) => {
+      if (alphabet) write(speller.current.update(alphabet.read(reading)?.letter ?? null, reading.hands.length > 0, reading.time), 'spelled');
+    };
+
+    let isLoadingWords = false;
+    const readWords = (reading: Reading) => {
+      if (writer.current) {
+        const now = writer.current.update(reading);
+        setChoices((shown) => (shown.join() === now.choices.join() ? shown : now.choices));
+        setUnclear(now.unclear);
+        write(now, 'words');
+      } else if (!isLoadingWords) {
+        isLoadingWords = true;
+        WordNetwork.asl().then((loaded) => {
+          writer.current = new WordWriter((readings) => loaded.read(readings));
+        }).catch(fail);
+      }
+    };
+
+    const clearDraft = () => {
+      speller.current.clear();
+      writer.current?.clear();
+      shownDraft = '';
+      setDraft('');
+      setChoices(NO_CHOICES);
+      setUnclear(false);
     };
 
     /** Whether the hand that took part in a lesson is still up. */
@@ -150,21 +191,21 @@ export function useHandSigns(
       return lowering !== null;
     };
 
+    let lastMode: SignMode | 'teaching' = 'signs';
     const handle = (reading: Reading) => {
       watchers.current.forEach((onReading) => onReading(reading));
       if (teaching.current) lowering = { since: reading.time, lastHand: reading.time };
       else if (isLowering(reading)) return;
-      if (teaching.current || latest.current.spelling) {
+      const mode = teaching.current ? 'teaching' : latest.current.signMode;
+      if (mode !== lastMode) {
+        lastMode = mode;
+        clearDraft();
         reader = new SignReader();
         setHeld(null);
-        if (!teaching.current) spell(reading);
-        return;
       }
-      if (shownDraft) {
-        words.clear();
-        shownDraft = '';
-        setDraft('');
-      }
+      if (mode === 'letters') spell(reading);
+      if (mode === 'words') readWords(reading);
+      if (mode !== 'signs') return;
       const result = reader.update(reading, latest.current.taught);
       const now = result.held && { ...label(result.held), done: result.done };
       setHeld((shown) => (shown?.id === now?.id && shown?.done === now?.done ? shown : now));
@@ -188,11 +229,14 @@ export function useHandSigns(
       setState('ready');
 
       let failures = 0;
+      let faceAt = -Infinity;
       const run = async () => {
         const started = performance.now();
         try {
           if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && video.videoWidth > 0) {
-            const reading = await engine.read(video);
+            const findFace = latest.current.signMode === 'words' && started - faceAt > FIND_FACE_EVERY_MS;
+            if (findFace) faceAt = started;
+            const reading = await engine.read(video, findFace);
             if (signal.aborted) return;
             handle(reading);
             failures = 0;
@@ -223,8 +267,7 @@ export function useHandSigns(
       setState('loading');
       setHeld(null);
       setSent(null);
-      setDraft('');
-      words.clear();
+      clearDraft();
     };
   }, [active, attempt, camera, publish]);
 
@@ -235,7 +278,11 @@ export function useHandSigns(
       current.delete(onReading);
     };
   }, []);
-  const undoLetter = useCallback(() => speller.current.undo(), []);
+  const undo = useCallback(() => {
+    speller.current.undo();
+    writer.current?.undo();
+  }, []);
+  const choose = useCallback((word: string) => writer.current?.choose(word), []);
   const setTeaching = useCallback((value: boolean) => {
     teaching.current = value;
   }, []);
@@ -243,5 +290,5 @@ export function useHandSigns(
   const retry = useCallback(() => setAttempt((count) => count + 1), []);
 
   const shown = !enabled ? 'off' : !active ? 'no-camera' : state;
-  return { state: shown, held, sent, draft, undoLetter, camera, watch, setTeaching, retry };
+  return { state: shown, held, sent, draft, undo, choices, choose, unclear, camera, watch, setTeaching, retry };
 }

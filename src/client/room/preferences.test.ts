@@ -9,7 +9,7 @@ describe('parsePreferences', () => {
   it('keeps valid choices', () => {
     const stored = {
       readCaptions: true, captionMySpeech: false, captionSize: 'xl', captionPosition: 'top',
-      handSigns: true, spelling: true, highContrast: true, language: 'hi',
+      handSigns: true, signMode: 'words', highContrast: true, language: 'hi',
       signPhrases: { thumbs_up: 'I agree' }, speakSigns: true,
     };
     expect(parsePreferences(JSON.stringify(stored))).toEqual(stored);
@@ -21,7 +21,7 @@ describe('parsePreferences', () => {
   });
 
   it('replaces only the values it does not recognise', () => {
-    expect(parsePreferences(JSON.stringify({ captionSize: 'huge', language: 'xx', readCaptions: true })))
+    expect(parsePreferences(JSON.stringify({ captionSize: 'huge', language: 'xx', signMode: 'mime', readCaptions: true })))
       .toEqual({ ...defaultPreferences, readCaptions: true });
   });
 });

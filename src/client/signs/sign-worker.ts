@@ -1,14 +1,23 @@
-import { FilesetResolver, GestureRecognizer, type GestureRecognizerResult } from '@mediapipe/tasks-vision';
+import { FaceDetector, FilesetResolver, GestureRecognizer, type GestureRecognizerResult } from '@mediapipe/tasks-vision';
 
 /**
  * Finds hands in camera frames away from the page's own thread, so that
  * recognising signs never makes the video or the controls stutter.
  */
 export type WorkerAnswer = { type: 'ready' } | { type: 'failed'; reason: string } | { type: 'hands'; result: HandsFound };
-export type HandsFound = Pick<GestureRecognizerResult, 'landmarks' | 'handedness' | 'gestures'>;
+export interface HandsFound extends Pick<GestureRecognizerResult, 'landmarks' | 'handedness' | 'gestures'> {
+  /** In pixels of the frame. */
+  face: { x: number; y: number; width: number } | null;
+}
+
+interface Request {
+  frame: ImageBitmap;
+  time: number;
+  findFace: boolean;
+}
 
 const worker = self as unknown as {
-  onmessage: (event: MessageEvent<{ frame: ImageBitmap; time: number }>) => void;
+  onmessage: (event: MessageEvent<Request>) => void;
   postMessage: (answer: WorkerAnswer) => void;
 };
 
@@ -51,15 +60,34 @@ async function start() {
   await moveToProcessor();
 }
 
-async function read(frame: ImageBitmap, time: number): Promise<HandsFound> {
+let faces: Promise<FaceDetector | null> | undefined;
+
+/** The model for faces is small and seldom used, so it stays on the processor and loads when first needed. */
+function faceDetector() {
+  faces ??= FilesetResolver.forVisionTasks('/mediapipe')
+    .then((files) => FaceDetector.createFromOptions(files, {
+      baseOptions: { modelAssetPath: '/mediapipe/face_detector.tflite', delegate: 'CPU' },
+      runningMode: 'IMAGE',
+    }))
+    // Words can be read without it, only less well.
+    .catch(() => null);
+  return faces;
+}
+
+async function findFace(frame: ImageBitmap) {
+  const box = (await faceDetector())?.detect(frame).detections[0]?.boundingBox;
+  return box ? { x: box.originX + box.width / 2, y: box.originY + box.height / 2, width: box.width } : null;
+}
+
+async function read({ frame, time, findFace: wantsFace }: Request): Promise<HandsFound> {
   try {
     const { landmarks, handedness, gestures } = recognizer.recognizeForVideo(frame, time);
-    return { landmarks, handedness, gestures };
+    return { landmarks, handedness, gestures, face: wantsFace ? await findFace(frame) : null };
   } catch (error) {
     // Graphics drivers can fail later, for example when a laptop changes chips.
     if (onProcessor) throw error;
     await moveToProcessor();
-    return { landmarks: [], handedness: [], gestures: [] };
+    return { landmarks: [], handedness: [], gestures: [], face: null };
   } finally {
     frame.close();
   }
@@ -68,7 +96,7 @@ async function read(frame: ImageBitmap, time: number): Promise<HandsFound> {
 const fail = (error: unknown) => worker.postMessage({ type: 'failed', reason: String(error) });
 
 worker.onmessage = ({ data }) => {
-  read(data.frame, data.time).then((result) => worker.postMessage({ type: 'hands', result }), fail);
+  read(data).then((result) => worker.postMessage({ type: 'hands', result }), fail);
 };
 
 start().then(() => worker.postMessage({ type: 'ready' }), fail);
