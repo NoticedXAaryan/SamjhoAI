@@ -13,9 +13,9 @@ import {
 import { DisconnectReason } from 'livekit-client';
 import { endMeeting } from '@/app/dashboard/actions';
 import { CaptionProvider, useCaptions } from '@/client/captions/CaptionProvider';
-import { useHandSigns } from '@/client/captions/useHandSigns';
+import { useHandSigns } from '@/client/signs/useHandSigns';
 import { useSpeechCaptions } from '@/client/captions/useSpeechCaptions';
-import { useSpokenSigns } from '@/client/captions/useSpokenSigns';
+import { useSpokenSigns } from '@/client/signs/useSpokenSigns';
 import { loadPreferences, savePreferences, type RoomPreferences } from '@/client/room/preferences';
 import { useHostControls } from '@/client/room/useHostControls';
 import { BrandLogo } from '@/components/brand/BrandLogo';
@@ -215,7 +215,7 @@ function RoomContent({ roomName, access, preferences, onPreferencesChange, probl
           {preferences.captionPosition === 'top' && captionBand}
           <div className="relative min-h-0 flex-1">
             <VideoStage />
-            <OwnSign signs={signs} phrases={preferences.signPhrases} />
+            <OwnSign signs={signs} />
             {!preferences.readCaptions && <SignPopups ownId={access.userId} />}
           </div>
           {preferences.captionPosition === 'bottom' && captionBand}

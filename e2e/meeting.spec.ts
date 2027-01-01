@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { browserSeeing, expectAccessible, joinAsGuest, newPerson, signUp, startMeeting } from './helpers';
+import { expectAccessible, giveCamera, joinAsGuest, newPerson, signUp, startMeeting } from './helpers';
 
 test('a guest is let in, reads the host, and the host keeps the transcript', async ({ browser }) => {
   const host = await newPerson(browser);
@@ -143,8 +143,8 @@ test('the API refuses people who have not been let in', async ({ browser }) => {
 });
 
 test('a hand held to the camera is seen by everyone, without captions', async ({ browser }) => {
-  const signerBrowser = await browserSeeing('thumbs_up');
-  const signer = await newPerson(signerBrowser);
+  const signer = await newPerson(browser);
+  await giveCamera(signer, 'thumb');
   const reader = await newPerson(browser);
   const path = await startMeeting(signer, { title: 'Signs', waitingRoom: false });
   await joinAsGuest(reader, path, 'Asha');
@@ -163,7 +163,51 @@ test('a hand held to the camera is seen by everyone, without captions', async ({
     await reader.getByRole('button', { name: 'Transcript' }).click();
     await expect(reader.getByText('I agree')).toHaveCount(1);
   });
-  await signerBrowser.close();
+});
+
+test('somebody teaches Samjho a moving sign, and keeps it', async ({ browser }) => {
+  // Four recordings' worth of waiting, on machines without a graphics chip.
+  test.slow();
+  const signer = await newPerson(browser);
+  await giveCamera(signer, 'fist');
+  await startMeeting(signer, { title: 'Lesson', waitingRoom: false });
+  await signer.getByRole('button', { name: 'Signs' }).click();
+  await signer.getByRole('switch', { name: 'Recognise my hand signs' }).click();
+  await signer.getByLabel('What does the sign say?').fill('Good morning', { timeout: 40_000 });
+  await expectAccessible(signer);
+
+  await signer.getByRole('button', { name: 'Teach this sign' }).click();
+  for (const take of [1, 2, 3]) {
+    await expect(signer.getByText(`Example ${take} of 3`)).toBeVisible();
+    await signer.evaluate(() => window.fakeHand.reset());
+    await expect(signer.getByText('Sign now')).toBeVisible();
+    await signer.evaluate((ms) => window.fakeHand.sweep(ms), 1_100 + take * 100);
+  }
+  await expect(signer.getByText('Learned “Good morning”.')).toBeVisible();
+
+  const sent = signer.getByText('Sent: Good morning');
+  const signAgain = async () => {
+    await signer.evaluate(async () => {
+      window.fakeHand.show(false);
+      window.fakeHand.reset();
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      window.fakeHand.show(true);
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      await window.fakeHand.sweep(1_000);
+    });
+    await expect(sent).toBeVisible({ timeout: 2_000 });
+  };
+  await signAgain();
+
+  await test.step('it is still known after a reload, and can be forgotten', async () => {
+    await signer.reload();
+    await signer.getByRole('button', { name: 'Join meeting' }).click();
+    await signer.getByRole('button', { name: 'Signs' }).click();
+    await expect(signer.getByLabel('What does the sign say?')).toBeVisible({ timeout: 40_000 });
+    await signAgain();
+    await signer.getByRole('button', { name: 'Forget Good morning' }).click();
+    await expect(signer.getByLabel('Phrase for Good morning')).toBeHidden();
+  });
 });
 
 test('somebody can be pinned', async ({ browser }) => {

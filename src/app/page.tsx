@@ -52,8 +52,8 @@ export default function HomePage() {
           <div>
             <h2 className="text-3xl font-bold">Say it with your hand</h2>
             <p className="mt-3">
-              Hold one of seven signs to your camera and everyone sees its phrase, even with captions off. Change any
-              phrase to your own words.
+              Sign to your camera and everyone sees the phrase, even with captions off. Seven signs are ready to use. Teach
+              Samjho any other by showing it three times, held or moving, from any sign language.
             </p>
           </div>
           <ul className="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-3">
@@ -82,8 +82,8 @@ export default function HomePage() {
             captioner or interpreter.
           </Point>
           <Point title="Hand signs are not sign language">
-            Samjho knows seven handshapes. It does not interpret signed languages. You can pin an interpreter’s video so
-            it stays large.
+            Samjho knows the signs you teach it, one at a time, from your hands alone. It cannot follow a signed
+            conversation. For that, pin an interpreter’s video so it stays large.
           </Point>
           <Point title="Speech goes to the browser’s maker">
             While you are being captioned, Chrome and Edge send your microphone audio to their own speech service. You

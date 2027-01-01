@@ -31,7 +31,7 @@ npm run test:e2e
 
 Email is caught by Mailpit. Read it at http://localhost:8025.
 
-The tests join meetings with fake cameras through the real LiveKit server. Speech is simulated, because automated browsers have no speech service, so **test captions by hand in Chrome** after changing `useSpeechCaptions.ts`. Hand signs are tested on a real photo: the fake camera shows one of MediaPipe's public test pictures, downloaded during the test.
+The tests join meetings with fake cameras through the real LiveKit server. Speech is simulated, because automated browsers have no speech service, so **test captions by hand in Chrome** after changing `useSpeechCaptions.ts`. Hand signs are tested on real photos: the fake camera shows MediaPipe's public test pictures, downloaded during the test, and moves them.
 
 CI runs all of this and builds the Docker image.
 

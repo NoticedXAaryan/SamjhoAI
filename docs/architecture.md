@@ -24,11 +24,17 @@ The code is in `src/client/captions`.
 
 ## Hand signs
 
-MediaPipe's gesture model runs in the signer's browser, about ten times a second. The model and its engine are served by this app, so no video leaves the device for recognition.
+Everything happens in the signer's browser, and the model and its engine are served by this app, so no video leaves the device for recognition. The code is in `src/client/signs`.
 
-A sign held for 0.8 seconds is sent once as a caption of type `gesture`. Holding is measured in time, not frames, so it feels the same on any computer, and lowering the hand is what allows it to be sent again. Everyone sees signs: in the caption band if captions are on, otherwise over the video for a few seconds.
+1. `sign-worker.ts` runs MediaPipe in a background thread, up to 20 times a second. It finds 21 joints on each of two hands, and names seven built-in handshapes. It uses the graphics chip if that is quick, otherwise the processor.
+2. `movement.ts` turns joints into something comparable: handshapes and paths measured in the signer's own palms, so distance from the camera, place in the picture and speed do not matter. Two movements are compared with dynamic time warping.
+3. `sign-reader.ts` decides what was signed. A still sign is sent after 0.8 seconds. A moving sign is sent as soon as it ends. Either is sent once, until the hand changes.
 
-Phrases are chosen by the signer and kept in their browser.
+Seven signs are built in. All others are taught: three recordings set both the sign and how much it may vary. Taught signs are kept in the browser as joint positions, never video, and can be saved to a file and shared. A file is a plain list of signs, so a set for one sign language can be built up by its signers and passed around.
+
+What this cannot do: tell apart signs that differ only in where they are made on the body, or in the face, and follow sentences. That needs a model trained on each language.
+
+Signs are sent as captions of type `gesture`. Everyone sees them: in the caption band if captions are on, otherwise over the video for a few seconds.
 
 ## Getting in
 

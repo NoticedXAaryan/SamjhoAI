@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { useCaptions } from './CaptionProvider';
+import { useCaptions } from '@/client/captions/CaptionProvider';
 
 /** Reads other people's signs aloud, for anyone who is listening rather than watching. */
 export function useSpokenSigns(enabled: boolean, ownId: string) {

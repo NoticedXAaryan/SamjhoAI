@@ -1,13 +1,11 @@
 import AxeBuilder from '@axe-core/playwright';
-import { mkdtemp, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
-import { chromium, expect, type Browser, type Page } from '@playwright/test';
+import { expect, type Browser, type Page } from '@playwright/test';
 
 declare global {
   interface Window {
     /** Stands in for the browser's speech service, which automated browsers do not have. */
     fakeSpeech: { listening: boolean; say: (text: string, final: boolean) => void };
+    fakeHand: { show: (visible: boolean) => void; sweep: (ms: number) => Promise<void>; reset: () => void };
   }
 }
 
@@ -44,19 +42,51 @@ export async function newPerson(browser: Browser) {
 }
 
 /** MediaPipe's own public test photos of real hands. */
-const HAND_PHOTOS = 'https://storage.googleapis.com/mediapipe-tasks/gesture_recognizer';
+const HAND_PHOTOS = {
+  thumb: 'https://storage.googleapis.com/mediapipe-tasks/gesture_recognizer/thumbs_up.jpg',
+  fist: 'https://storage.googleapis.com/mediapipe-assets/fist.jpg',
+};
 
-/** A browser whose camera is pointed at a photo of a hand. Chromium shows black for photos with an odd width, as the other two have. */
-export async function browserSeeing(photo: 'thumbs_up' | 'victory') {
-  const response = await fetch(`${HAND_PHOTOS}/${photo}.jpg`);
-  if (!response.ok) throw new Error(`The photo of ${photo} could not be downloaded: ${response.status}`);
-  const frame = Buffer.from(await response.arrayBuffer());
-  const file = path.join(await mkdtemp(path.join(tmpdir(), 'samjho-')), `${photo}.mjpeg`);
-  // An MJPEG video is JPEGs one after another.
-  await writeFile(file, Buffer.concat(Array<Buffer>(30).fill(frame)));
-  return chromium.launch({
-    args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-video-capture=${file}`],
-  });
+/** Points this person's camera at a photo of a hand, which the test can move, hide and show. */
+export async function giveCamera(page: Page, hand: keyof typeof HAND_PHOTOS) {
+  const response = await fetch(HAND_PHOTOS[hand]);
+  if (!response.ok) throw new Error(`The photo of a ${hand} could not be downloaded: ${response.status}`);
+  const photo = `data:image/jpeg;base64,${Buffer.from(await response.arrayBuffer()).toString('base64')}`;
+  await page.addInitScript((source) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 960;
+    canvas.height = 540;
+    const context = canvas.getContext('2d')!;
+    const image = new Image();
+    image.src = source;
+    const size = 360;
+    const place = { x: 40, y: 90, visible: true };
+    setInterval(() => {
+      context.fillStyle = '#556';
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      if (place.visible) context.drawImage(image, place.x, place.y, (size * image.width) / image.height, size);
+    }, 33);
+    window.fakeHand = {
+      show: (visible) => { place.visible = visible; },
+      sweep: (ms) => new Promise((resolve) => {
+        const started = performance.now();
+        const timer = setInterval(() => {
+          const progress = Math.min(1, (performance.now() - started) / ms);
+          place.x = 40 + progress * 440;
+          if (progress < 1) return;
+          clearInterval(timer);
+          resolve();
+        }, 16);
+      }),
+      reset: () => { place.x = 40; },
+    };
+    const original = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+    navigator.mediaDevices.getUserMedia = async (constraints) => {
+      const stream = new MediaStream(constraints?.video ? canvas.captureStream(30).getVideoTracks() : []);
+      if (constraints?.audio) (await original({ audio: constraints.audio })).getTracks().forEach((track) => stream.addTrack(track));
+      return stream;
+    };
+  }, photo);
 }
 
 export const PASSWORD = 'correct-horse-battery';
