@@ -1,3 +1,4 @@
+import { HAND_SIGNS, MAX_PHRASE_LENGTH, type SignPhrases } from '@/shared/gestures';
 import { isSpeechLanguage } from '@/shared/languages';
 
 export interface RoomPreferences {
@@ -8,6 +9,10 @@ export interface RoomPreferences {
   captionSize: 'md' | 'lg' | 'xl';
   captionPosition: 'top' | 'bottom';
   handSigns: boolean;
+  /** What this person's signs say, where they have changed it. */
+  signPhrases: SignPhrases;
+  /** Read other people's signs aloud. */
+  speakSigns: boolean;
   highContrast: boolean;
   language: string;
 }
@@ -20,9 +25,20 @@ export const defaultPreferences: RoomPreferences = {
   captionSize: 'md',
   captionPosition: 'bottom',
   handSigns: false,
+  signPhrases: {},
+  speakSigns: false,
   highContrast: false,
   language: 'en',
 };
+
+function parsePhrases(stored: unknown): SignPhrases {
+  const phrases: SignPhrases = {};
+  for (const { type } of HAND_SIGNS) {
+    const phrase = (stored as Record<string, unknown> | null | undefined)?.[type];
+    if (typeof phrase === 'string' && phrase) phrases[type] = phrase.slice(0, MAX_PHRASE_LENGTH);
+  }
+  return phrases;
+}
 
 /** Reads stored preferences, falling back per field so one bad value costs only itself. */
 export function parsePreferences(raw: string | null): RoomPreferences {
@@ -38,6 +54,8 @@ export function parsePreferences(raw: string | null): RoomPreferences {
     captionSize: stored.captionSize === 'lg' || stored.captionSize === 'xl' ? stored.captionSize : 'md',
     captionPosition: stored.captionPosition === 'top' ? 'top' : 'bottom',
     handSigns: stored.handSigns === true,
+    signPhrases: parsePhrases(stored.signPhrases),
+    speakSigns: stored.speakSigns === true,
     highContrast: stored.highContrast === true,
     language: typeof stored.language === 'string' && isSpeechLanguage(stored.language) ? stored.language : 'en',
   };

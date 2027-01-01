@@ -129,3 +129,16 @@ export async function transcriptMeetingId(roomName: string, personId: string) {
   const record = await db.meetingParticipant.findUnique({ where: recordKey(meeting.id, personId) });
   return mayWriteTranscript(meeting, record, personId, Date.now()) ? meeting.id : null;
 }
+
+/** Longer than a media token lasts, so nobody removed still holds a valid one afterwards. */
+const REMOVAL_ENFORCED_MS = 6 * 60_000;
+
+/** People who may still hold the media token they had when the host removed them. */
+export async function recentlyRemoved(roomName: string, hostId: string) {
+  const meeting = await requireHost(roomName, hostId);
+  const removed = await db.meetingParticipant.findMany({
+    where: { meetingId: meeting.id, status: 'removed', updatedAt: { gte: new Date(Date.now() - REMOVAL_ENFORCED_MS) } },
+    select: { participantId: true },
+  });
+  return removed.map(({ participantId }) => participantId);
+}

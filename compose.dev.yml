@@ -1,4 +1,4 @@
-# PostgreSQL and LiveKit for local development and tests: npm run services
+# PostgreSQL, LiveKit and a mail catcher for local development and tests: npm run services
 name: samjho-dev
 
 services:
@@ -25,6 +25,11 @@ services:
     configs:
       - source: livekit
         target: /etc/livekit.yaml
+
+  # Keeps every email instead of sending it. Read them at http://localhost:8025
+  mail:
+    image: axllent/mailpit:v1.27
+    ports: ["127.0.0.1:1025:1025", "127.0.0.1:8025:8025"]
 
 volumes:
   postgres-data:

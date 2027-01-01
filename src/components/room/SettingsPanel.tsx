@@ -1,11 +1,11 @@
 'use client';
 
-import { useId, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { useMediaDeviceSelect } from '@livekit/components-react';
 import type { RoomPreferences } from '@/client/room/preferences';
-import { inputClass } from '@/components/ui/Field';
+import { Choice } from '@/components/ui/Choice';
 import { Switch } from '@/components/ui/Switch';
-import { handSignVocabulary } from '@/shared/gestures';
+import { ThemeChoice } from '@/components/ui/ThemeControls';
 import { SPEECH_LANGUAGES } from '@/shared/languages';
 import { DeviceSelect } from './DeviceSelect';
 import { SidePanel } from './SidePanel';
@@ -43,6 +43,7 @@ export function SettingsPanel({ preferences, onChange, onDeviceError, onClose }:
             options={[['bottom', 'Below the video'], ['top', 'Above the video']]}
             onChange={update('captionPosition')}
           />
+          <ThemeChoice />
           <Switch label="High contrast" checked={preferences.highContrast} onChange={update('highContrast')} />
         </Section>
 
@@ -58,15 +59,6 @@ export function SettingsPanel({ preferences, onChange, onDeviceError, onClose }:
             value={preferences.language}
             options={SPEECH_LANGUAGES.map(({ code, label }) => [code, label])}
             onChange={update('language')}
-          />
-        </Section>
-
-        <Section title="Signing">
-          <Switch
-            label="Recognise hand signs"
-            hint={`Hold one of seven signs to the camera to send it as a caption: ${handSignVocabulary().join(', ')}. This is not sign-language interpretation. Video is analysed on your device.`}
-            checked={preferences.handSigns}
-            onChange={update('handSigns')}
           />
         </Section>
 
@@ -99,22 +91,5 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
       <h3 className="border-b pb-1 text-muted">{title}</h3>
       {children}
     </section>
-  );
-}
-
-function Choice<T extends string>({ label, value, options, onChange }: {
-  label: string;
-  value: T;
-  options: [T, string][];
-  onChange: (value: T) => void;
-}) {
-  const id = useId();
-  return (
-    <div className="grid gap-1.5">
-      <label htmlFor={id} className="font-semibold">{label}</label>
-      <select id={id} value={value} onChange={(event) => onChange(event.target.value as T)} className={inputClass}>
-        {options.map(([option, text]) => <option key={option} value={option}>{text}</option>)}
-      </select>
-    </div>
   );
 }

@@ -11,6 +11,7 @@ import { Mic, MicOff, Video, VideoOff } from 'lucide-react';
 import { BrandLogo } from '@/components/brand/BrandLogo';
 import { Button } from '@/components/ui/Button';
 import { Field } from '@/components/ui/Field';
+import { ThemeToggle } from '@/components/ui/ThemeControls';
 import { cn } from '@/shared/cn';
 import { DeviceSelect } from './DeviceSelect';
 
@@ -99,9 +100,12 @@ export function PreJoin({ title, signedIn, defaults = {}, onSubmit }: Props) {
   ].filter((problem): problem is string => Boolean(problem));
 
   return (
-    <main className="night min-h-dvh">
+    <main className="min-h-dvh">
       <div className="mx-auto grid max-w-6xl gap-8 px-4 py-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-12 lg:py-16">
-        <BrandLogo className="lg:col-span-2" />
+        <div className="flex items-center justify-between lg:col-span-2">
+          <BrandLogo />
+          <ThemeToggle />
+        </div>
         <section aria-label="Your camera and microphone" className="space-y-4">
           <div className="relative aspect-video overflow-hidden rounded-lg bg-raised">
             <video

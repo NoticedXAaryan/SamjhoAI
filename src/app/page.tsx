@@ -3,7 +3,8 @@ import type { ReactNode } from 'react';
 import { BrandLogo } from '@/components/brand/BrandLogo';
 import { CaptionDemo } from '@/components/landing/CaptionDemo';
 import { buttonClass } from '@/components/ui/Button';
-import { handSignVocabulary } from '@/shared/gestures';
+import { ThemeToggle } from '@/components/ui/ThemeControls';
+import { HAND_SIGNS } from '@/shared/gestures';
 
 export default function HomePage() {
   return (
@@ -11,6 +12,7 @@ export default function HomePage() {
       <header className="flex items-center justify-between py-4">
         <BrandLogo />
         <nav aria-label="Account" className="flex gap-2">
+          <ThemeToggle />
           <Link href="/sign-in" className={buttonClass({ variant: 'quiet' })}>Sign in</Link>
           <Link href="/sign-up" className={buttonClass({ variant: 'secondary' }, 'max-sm:hidden')}>Create account</Link>
         </nav>
@@ -46,6 +48,24 @@ export default function HomePage() {
           </Point>
         </Topic>
 
+        <section className="grid gap-8 py-14 lg:grid-cols-[18rem_1fr] lg:gap-16">
+          <div>
+            <h2 className="text-3xl font-bold">Say it with your hand</h2>
+            <p className="mt-3">
+              Hold one of seven signs to your camera and everyone sees its phrase, even with captions off. Change any
+              phrase to your own words.
+            </p>
+          </div>
+          <ul className="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-3">
+            {HAND_SIGNS.map((sign) => (
+              <li key={sign.type} className="rounded-xl bg-raised px-3 py-5 text-center">
+                <span role="img" aria-label={sign.name} className="text-4xl">{sign.picture}</span>
+                <p className="mt-2 font-semibold">{sign.phrase}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+
         <Topic title="Control for the host">
           <Point title="Waiting room">Let people in one at a time, or turn it off for an open door.</Point>
           <Point title="Lock, mute and remove">Close the meeting to newcomers, silence a noisy microphone, or take somebody out.</Point>
@@ -61,9 +81,9 @@ export default function HomePage() {
             Accuracy depends on the microphone, accent and language. For medical, legal or exam settings, book a human
             captioner or interpreter.
           </Point>
-          <Point title="Seven hand signs, not sign language">
-            Samjho can recognise {new Intl.ListFormat('en').format(handSignVocabulary())}. It does not interpret signed
-            languages.
+          <Point title="Hand signs are not sign language">
+            Samjho knows seven handshapes. It does not interpret signed languages. You can pin an interpreter’s video so
+            it stays large.
           </Point>
           <Point title="Speech goes to the browser’s maker">
             While you are being captioned, Chrome and Edge send your microphone audio to their own speech service. You

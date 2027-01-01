@@ -7,6 +7,8 @@ Video meetings you can read. When one person turns captions on, everyone who spe
 - **Captions beside the video, never over it.** Lip-readers and signers need to see faces and hands.
 - **One colour per speaker**, large text, and a running transcript to scroll back through.
 - **Private until needed.** Nobody's speech is recognised unless someone in the meeting needs captions and the speaker's microphone is on.
+- **Hand signs become words.** Hold a thumb up and everyone reads “Yes”, or whatever you chose for it to say.
+- **Light, dark and high contrast.** Pin an interpreter so they stay large.
 - **Guests join from a link** with a name and no account. Hosts have a waiting room, a lock, mute and remove.
 - **Runs on your own server**: Next.js, PostgreSQL and [LiveKit](https://livekit.io).
 
@@ -17,7 +19,7 @@ You need Node.js 22 and Docker.
 ```bash
 npm ci
 cp .env.example .env.local
-npm run services   # PostgreSQL and LiveKit, in Docker
+npm run services   # PostgreSQL, LiveKit and a mail catcher, in Docker
 npm run migrate
 npm run dev
 ```
@@ -29,7 +31,7 @@ Open http://localhost:3000, create an account and start a meeting. To be your ow
 - Speakers are captioned only in Chrome and Edge, which send audio to their maker's speech service. Reading captions works in any modern browser.
 - Automatic captions make mistakes. Do not rely on them alone for medical, legal or exam settings.
 - Hand signs are seven fixed gestures, not sign-language interpretation.
-- There is no password reset, email verification, recording or translation yet.
+- There is no email verification, recording or translation yet.
 
 ## Documentation
 

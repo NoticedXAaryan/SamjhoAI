@@ -36,7 +36,7 @@ export function WaitingRoom({ roomName, title, userName, onAnswer, onLeave }: Pr
   }, [onAnswer, roomName]);
 
   return (
-    <main className="night grid min-h-dvh place-content-center px-6">
+    <main className="grid min-h-dvh place-content-center px-6">
       <div className="max-w-lg space-y-5">
         <BrandLogo />
         <h1 className="text-3xl font-bold">Waiting for the host</h1>

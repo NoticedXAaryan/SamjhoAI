@@ -1,11 +1,11 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
-import { BrandLogo } from '@/components/brand/BrandLogo';
+import { AppHeader } from '@/components/dashboard/AppHeader';
+import { DeleteMeetingButton } from '@/components/dashboard/DeleteMeetingButton';
 import { EndMeetingButton } from '@/components/dashboard/EndMeetingButton';
 import { JoinForm } from '@/components/dashboard/JoinForm';
 import { NewMeeting } from '@/components/dashboard/NewMeeting';
-import { SignOutButton } from '@/components/dashboard/SignOutButton';
 import { LocalTime } from '@/components/LocalTime';
 import { buttonClass } from '@/components/ui/Button';
 import { CopyLinkButton } from '@/components/ui/CopyLinkButton';
@@ -21,13 +21,7 @@ export default async function DashboardPage() {
 
   return (
     <div className="mx-auto max-w-4xl px-4 sm:px-8">
-      <header className="flex items-center justify-between gap-4 border-b py-4">
-        <Link href="/" aria-label="Samjho home"><BrandLogo /></Link>
-        <div className="flex min-w-0 items-center gap-3">
-          <span className="truncate text-muted">{session.user.name}</span>
-          <SignOutButton />
-        </div>
-      </header>
+      <AppHeader userName={session.user.name} />
 
       <main className="space-y-12 py-10">
         <h1 className="text-4xl font-bold">Your meetings</h1>
@@ -66,6 +60,7 @@ export default async function DashboardPage() {
                   </Link>
                 )
                 : <span className="text-muted">No captions were used</span>}
+              <DeleteMeetingButton roomName={meeting.roomName} title={meeting.title} />
             </MeetingRow>
           ))}
         </MeetingList>

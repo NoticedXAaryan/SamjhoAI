@@ -14,7 +14,8 @@ export const RoomNameSchema = z
   .max(50)
   .regex(/^[a-z0-9-]+$/, 'Invalid room code format');
 
-export const GuestDisplayNameSchema = z
+/** What a guest or an account is called in a meeting. */
+export const DisplayNameSchema = z
   .string()
   .trim()
   .min(2, 'Enter a display name with at least 2 characters.')

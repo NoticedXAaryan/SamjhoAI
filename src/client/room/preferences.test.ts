@@ -10,8 +10,14 @@ describe('parsePreferences', () => {
     const stored = {
       readCaptions: true, captionMySpeech: false, captionSize: 'xl', captionPosition: 'top',
       handSigns: true, highContrast: true, language: 'hi',
+      signPhrases: { thumbs_up: 'I agree' }, speakSigns: true,
     };
     expect(parsePreferences(JSON.stringify(stored))).toEqual(stored);
+  });
+
+  it('keeps only phrases for real signs, at a readable length', () => {
+    const signPhrases = { thumbs_up: 'x'.repeat(200), victory: 5, wave: 'Hi' };
+    expect(parsePreferences(JSON.stringify({ signPhrases })).signPhrases).toEqual({ thumbs_up: 'x'.repeat(80) });
   });
 
   it('replaces only the values it does not recognise', () => {

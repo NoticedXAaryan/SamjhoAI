@@ -1,33 +1,33 @@
 import { describe, expect, it } from 'vitest';
-import { handSignVocabulary, phraseForGesture } from './gestures';
+import { findSign, phraseFor, signFrom } from './gestures';
 import { toSpeechLocale } from './languages';
 
-describe('phraseForGesture', () => {
-  it('maps a confident MediaPipe gesture to a meeting phrase', () => {
-    expect(phraseForGesture('Thumb_Up', 0.91)).toEqual({
-      gestureType: 'thumbs_up',
-      content: 'Yes',
-      confidence: 0.91,
-    });
+const hand = (categoryName: string, score: number) => [{ categoryName, score }];
+
+describe('signFrom', () => {
+  it('recognises a confident handshape', () => {
+    expect(signFrom([hand('Thumb_Up', 0.91)])).toMatchObject({ sign: { type: 'thumbs_up' }, score: 0.91 });
   });
 
-  it('ignores unknown, low-confidence, and empty results', () => {
-    expect(phraseForGesture('None', 0.99)).toBeNull();
-    expect(phraseForGesture('Thumb_Up', 0.4)).toBeNull();
-    expect(phraseForGesture(undefined, 1)).toBeNull();
-    expect(phraseForGesture('Wave', 0.9)).toBeNull();
+  it('ignores unknown shapes, low confidence and empty pictures', () => {
+    for (const hands of [[], [[]], [hand('None', 0.99)], [hand('Thumb_Up', 0.4)], [hand('Wave', 0.9)]]) {
+      expect(signFrom(hands)).toBeNull();
+    }
   });
 
-  it('lists the signs a participant can actually produce', () => {
-    expect(handSignVocabulary()).toEqual([
-      'Hello',
-      'Please wait',
-      'Look here',
-      'Yes',
-      'No',
-      'Peace',
-      'I love you',
-    ]);
+  it('finds the sign when the other hand is only resting', () => {
+    expect(signFrom([hand('None', 0.95), hand('Victory', 0.7)])?.sign.type).toBe('victory');
+    expect(signFrom([hand('Open_Palm', 0.6), hand('Victory', 0.7)])?.sign.type).toBe('victory');
+  });
+});
+
+describe('phraseFor', () => {
+  const thumbUp = findSign('thumbs_up')!;
+
+  it('says what the signer wrote, or the usual phrase', () => {
+    expect(phraseFor(thumbUp, { thumbs_up: ' I agree ' })).toBe('I agree');
+    expect(phraseFor(thumbUp, { thumbs_up: '  ' })).toBe('Yes');
+    expect(phraseFor(thumbUp, {})).toBe('Yes');
   });
 });
 

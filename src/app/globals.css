@@ -1,56 +1,70 @@
 @import "tailwindcss";
 @import "@fontsource-variable/atkinson-hyperlegible-next/wght.css";
 
-/*
- * Two surfaces: light pages for planning and reading, and a dark `.night`
- * surface for the meeting itself, so faces and captions carry the contrast.
- * Every text and background pair here meets WCAG AA.
- */
-:root {
-  --bg: #ffffff;
-  --raised: #f3f4f9;
-  --line: #d3d6e6;
-  --ink: #12132b;
-  --muted: #565a78;
-  --accent: #2b2bdc;
-  --accent-ink: #ffffff;
-  --danger: #b3132b;
-  /* One colour per speaker, as in broadcast subtitles. */
-  --speaker-0: #7a5600;
-  --speaker-1: #00607d;
-  --speaker-2: #a3195f;
-  --speaker-3: #12692a;
-  --speaker-4: #5a3bc4;
-  --speaker-5: #9a4300;
+/* `dark:` follows the chosen theme, or the device when none is chosen. */
+@custom-variant dark {
+  &:where([data-theme="dark"], [data-theme="dark"] *, .night, .night *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(html:not([data-theme]), html:not([data-theme]) *) {
+      @slot;
+    }
+  }
 }
 
+/*
+ * Each colour is a light and dark pair, and `color-scheme` picks one. Every
+ * text and background pair here meets WCAG AA in both.
+ */
+:root,
 .night {
-  --bg: #12131f;
-  --raised: #1e2032;
-  --line: #3a3e5a;
-  --ink: #f5f6ff;
-  --muted: #aeb4d2;
-  --accent: #9aabff;
-  --accent-ink: #12131f;
-  --danger: #ff9aa5;
-  --speaker-0: #ffd54a;
-  --speaker-1: #6fe0ff;
-  --speaker-2: #ff9fd0;
-  --speaker-3: #8cf0a0;
-  --speaker-4: #c9b8ff;
-  --speaker-5: #ffb27a;
+  --bg: light-dark(#ffffff, #12131f);
+  --raised: light-dark(#f3f4f9, #1e2032);
+  --line: light-dark(#d3d6e6, #3a3e5a);
+  --ink: light-dark(#12132b, #f5f6ff);
+  --muted: light-dark(#565a78, #aeb4d2);
+  --accent: light-dark(#2b2bdc, #9aabff);
+  --accent-ink: light-dark(#ffffff, #12131f);
+  --danger: light-dark(#b3132b, #ff9aa5);
+  /* One colour per speaker, as in broadcast subtitles. */
+  --speaker-0: light-dark(#7a5600, #ffd54a);
+  --speaker-1: light-dark(#00607d, #6fe0ff);
+  --speaker-2: light-dark(#a3195f, #ff9fd0);
+  --speaker-3: light-dark(#12692a, #8cf0a0);
+  --speaker-4: light-dark(#5a3bc4, #c9b8ff);
+  --speaker-5: light-dark(#9a4300, #ffb27a);
+}
+
+:root {
+  color-scheme: light dark;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+/* Dark whatever the theme, like a screen in a photograph of the product. */
+.night {
   color-scheme: dark;
   background: var(--bg);
   color: var(--ink);
 }
 
-.night.high-contrast {
-  --bg: #000000;
-  --raised: #000000;
-  --line: #ffffff;
-  --muted: #ffffff;
-  --accent: #ffe14a;
-  --accent-ink: #000000;
+.high-contrast {
+  --bg: light-dark(#ffffff, #000000);
+  --raised: light-dark(#ffffff, #000000);
+  --line: light-dark(#000000, #ffffff);
+  --ink: light-dark(#000000, #ffffff);
+  --muted: light-dark(#000000, #ffffff);
+  --accent: light-dark(#0000a8, #ffe14a);
+  --accent-ink: light-dark(#ffffff, #000000);
+  background: var(--bg);
+  color: var(--ink);
 }
 
 @theme inline {
@@ -128,21 +142,44 @@
   }
 }
 
-/* LiveKit's own tiles, brought onto the same surface. */
-.night [data-lk-theme] {
+/* LiveKit's own parts, in our colours. */
+:root [data-lk-theme] {
+  color-scheme: inherit;
   --lk-bg: var(--bg);
   --lk-bg2: var(--raised);
   --lk-fg: var(--ink);
+  --lk-control-fg: var(--ink);
+  --lk-control-bg: var(--raised);
+  --lk-control-hover-bg: var(--line);
+  --lk-border-color: var(--line);
   --lk-accent-bg: var(--accent);
+  --lk-accent-fg: var(--accent-ink);
   --lk-border-radius: 8px;
   --lk-grid-gap: 8px;
   font-family: var(--font-sans);
 }
 
-.night .lk-participant-tile {
+:root .lk-participant-tile {
   background: var(--raised);
 }
 
-.night .lk-participant-name {
+/* Never crop: the edge of the picture is where a signer's hands are. */
+:root .lk-participant-tile .lk-participant-media-video {
+  object-fit: contain;
+}
+
+/* Labels sit on video, so they keep their own colours. */
+:root .lk-participant-metadata-item {
+  background: rgb(18 19 31 / 0.85);
+  color: #ffffff;
+}
+
+:root .lk-participant-name {
   font-size: 0.95rem;
+}
+
+@keyframes hold {
+  from {
+    transform: scaleX(0);
+  }
 }

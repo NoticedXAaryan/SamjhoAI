@@ -3,7 +3,7 @@ import {
   MeetingTitleSchema,
   MeetingStartSchema,
   RoomNameSchema,
-  GuestDisplayNameSchema,
+  DisplayNameSchema,
   TranscriptLineSchema,
   validate,
 } from './validation';
@@ -35,19 +35,19 @@ describe('MeetingStartSchema', () => {
   });
 });
 
-describe('GuestDisplayNameSchema', () => {
+describe('DisplayNameSchema', () => {
   it('trims and accepts a normal display name', () => {
-    expect(GuestDisplayNameSchema.parse('  Guest User  ')).toBe('Guest User');
+    expect(DisplayNameSchema.parse('  Guest User  ')).toBe('Guest User');
   });
 
   it('rejects HTML-like input and control characters', () => {
-    expect(GuestDisplayNameSchema.safeParse('<script>').success).toBe(false);
-    expect(GuestDisplayNameSchema.safeParse('Guest\nUser').success).toBe(false);
+    expect(DisplayNameSchema.safeParse('<script>').success).toBe(false);
+    expect(DisplayNameSchema.safeParse('Guest\nUser').success).toBe(false);
   });
 
   it('rejects names outside the allowed length', () => {
-    expect(GuestDisplayNameSchema.safeParse('A').success).toBe(false);
-    expect(GuestDisplayNameSchema.safeParse('x'.repeat(81)).success).toBe(false);
+    expect(DisplayNameSchema.safeParse('A').success).toBe(false);
+    expect(DisplayNameSchema.safeParse('x'.repeat(81)).success).toBe(false);
   });
 });
 

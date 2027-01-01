@@ -29,14 +29,16 @@ npm run build
 npm run test:e2e
 ```
 
-They join meetings with fake cameras through the real LiveKit server. Speech is simulated, because automated browsers have no speech service, so **test captions by hand in Chrome** after changing `useSpeechCaptions.ts`. Test hand signs by hand too: the tests only prove that the engine starts.
+Email is caught by Mailpit. Read it at http://localhost:8025.
+
+The tests join meetings with fake cameras through the real LiveKit server. Speech is simulated, because automated browsers have no speech service, so **test captions by hand in Chrome** after changing `useSpeechCaptions.ts`. Hand signs are tested on a real photo: the fake camera shows one of MediaPipe's public test pictures, downloaded during the test.
 
 CI runs all of this and builds the Docker image.
 
 ## Conventions
 
 - Every control has a text label. Every page must pass the axe checks in `e2e`.
-- Use the colours in `src/app/globals.css`. The meeting and its preview sit inside `.night`, which switches them to dark.
+- Use the colours in `src/app/globals.css`. Each is a light and dark pair. Look at any change in both themes, and in high contrast.
 - Say what happened and what to do next in error messages.
 - Change `prisma/schema.prisma`, then run `node --env-file=.env.local node_modules/prisma/build/index.js migrate dev --name what_changed`.
 - npm 10 crashes when it resolves some test packages. To add or update one, use `npx npm@11 install`. `npm ci` works with either.

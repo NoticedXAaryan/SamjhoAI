@@ -5,7 +5,7 @@ import { requestEntry } from '@/server/admission';
 import type { EntryRefusal } from '@/server/entry-policy';
 import { GUEST_COOKIE_NAME, upsertGuestSession } from '@/server/guest-session';
 import { createLiveKitParticipantToken } from '@/server/livekit';
-import { GuestDisplayNameSchema, RoomNameSchema } from '@/shared/validation';
+import { DisplayNameSchema, RoomNameSchema } from '@/shared/validation';
 
 export const dynamic = 'force-dynamic';
 
@@ -29,7 +29,7 @@ export async function POST(req: NextRequest) {
     const room = parsed.data;
 
     const authenticatedUser = session?.user;
-    const parsedGuestName = GuestDisplayNameSchema.safeParse(body?.displayName);
+    const parsedGuestName = DisplayNameSchema.safeParse(body?.displayName);
     if (!authenticatedUser && !parsedGuestName.success) {
       return NextResponse.json(
         { error: parsedGuestName.error.issues[0]?.message || 'Enter a valid display name.' },

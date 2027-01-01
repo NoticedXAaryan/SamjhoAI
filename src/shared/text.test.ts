@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { groupTurns } from '@/components/TranscriptLines';
+import { initials } from './initials';
 import { parseRoomLink } from './room-link';
 import { safeNextPath } from './safe-path';
 import { addSpeaker, speakerColor } from './speaker-color';
@@ -32,6 +33,12 @@ describe('safeNextPath', () => {
     for (const value of [undefined, ['/a'], 'https://evil.example', '//evil.example', '/\\evil.example', '/\t/evil.example']) {
       expect(safeNextPath(value)).toBe('/dashboard');
     }
+  });
+});
+
+describe('initials', () => {
+  it('takes the first and last name in any script', () => {
+    expect(['Asha Rao', 'hari', 'Ana María de Souza', 'आशा राव', ' '].map(initials)).toEqual(['AR', 'H', 'AS', 'आरा', '']);
   });
 });
 

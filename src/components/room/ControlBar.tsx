@@ -4,6 +4,7 @@ import { useState, type ReactNode } from 'react';
 import { useLocalParticipant, useParticipants } from '@livekit/components-react';
 import {
   Captions,
+  Hand,
   MessageSquare,
   Mic,
   MicOff,
@@ -19,7 +20,7 @@ import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { cn } from '@/shared/cn';
 
-export type Panel = 'people' | 'chat' | 'transcript' | 'settings';
+export type Panel = 'people' | 'chat' | 'transcript' | 'signs' | 'settings';
 type Device = 'microphone' | 'camera' | 'screen';
 
 const deviceNames: Record<Device, string> = { microphone: 'Microphone', camera: 'Camera', screen: 'Screen sharing' };
@@ -77,7 +78,7 @@ export function ControlBar(props: Props) {
   );
 
   return (
-    <footer className="grid shrink-0 grid-cols-4 items-center gap-1 border-t p-2 sm:flex sm:justify-center">
+    <footer className="grid shrink-0 grid-cols-5 items-center gap-1 border-t p-2 sm:flex sm:justify-center">
       <Control
         label={isMicrophoneEnabled ? 'Mute' : 'Unmute'}
         off={!isMicrophoneEnabled}
@@ -97,6 +98,7 @@ export function ControlBar(props: Props) {
       <Control label="Captions" on={captionsOn} pressed={captionsOn} onClick={() => onCaptionsChange(!captionsOn)}>
         <Captions />
       </Control>
+      {panelButton('signs', 'Signs', <Hand />)}
       {canShareScreen && (
         <Control
           label={isScreenShareEnabled ? 'Stop sharing' : 'Share screen'}
@@ -114,7 +116,7 @@ export function ControlBar(props: Props) {
       {panelButton('people', `People (${participants.length})`, <Users />, waitingCount)}
       {panelButton('settings', 'Settings', <Settings />)}
       <Divider />
-      <Button variant="stop" className="max-sm:h-14 max-sm:px-2" onClick={props.onLeave}><PhoneOff aria-hidden />Leave</Button>
+      <Button variant="stop" className="max-sm:col-span-2 max-sm:h-14" onClick={props.onLeave}><PhoneOff aria-hidden />Leave</Button>
       {isHost && <EndForAll onEnd={props.onEnd} ending={props.ending} className="max-sm:hidden" />}
     </footer>
   );
@@ -159,7 +161,7 @@ function Control({ label, children, onClick, on, off, pressed, expanded, disable
       aria-pressed={pressed}
       aria-expanded={expanded}
       className={cn(
-        'relative flex min-h-14 shrink-0 sm:min-w-18 flex-col items-center justify-center gap-1 rounded-lg px-2 text-sm hover:bg-raised disabled:opacity-50 [&_svg]:size-6',
+        'relative flex min-h-14 shrink-0 sm:min-w-18 flex-col items-center justify-center gap-1 rounded-lg px-1 text-xs sm:px-2 sm:text-sm hover:bg-raised disabled:opacity-50 [&_svg]:size-6',
         on && 'bg-accent text-accent-ink hover:bg-accent',
         off && 'text-danger',
         className,

@@ -5,6 +5,7 @@ import { BrandLogo } from '@/components/brand/BrandLogo';
 import { MeetingEntry } from '@/components/room/MeetingEntry';
 import { buttonClass } from '@/components/ui/Button';
 import { getSession } from '@/server/auth';
+import { getPublicLiveKitUrl } from '@/server/env';
 import { findMeeting } from '@/server/meetings';
 
 export const metadata: Metadata = { title: 'Meeting', robots: { index: false } };
@@ -32,7 +33,7 @@ export default async function MeetingPage({ params }: { params: Promise<{ id: st
     <MeetingEntry
       roomName={meeting.roomName}
       title={meeting.title}
-      serverUrl={process.env.NEXT_PUBLIC_LIVEKIT_URL!}
+      serverUrl={getPublicLiveKitUrl()}
       accountName={session?.user.name ?? null}
     />
   );

@@ -34,3 +34,9 @@ export async function endMeeting(rawRoomName: string) {
   await deleteLiveKitRoom(roomName);
   revalidatePath('/dashboard');
 }
+
+export async function deleteMeeting(rawRoomName: string) {
+  const roomName = validate(RoomNameSchema, rawRoomName);
+  await meetings.deleteEndedMeeting(roomName, await requireUserId());
+  revalidatePath('/dashboard');
+}

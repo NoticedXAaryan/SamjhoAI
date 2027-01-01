@@ -1,9 +1,9 @@
 'use client';
 
-import { useEffect, useState } from 'react';
 import { Hand } from 'lucide-react';
 import { useCaptions } from '@/client/captions/CaptionProvider';
 import { visibleLines } from '@/client/captions/feed';
+import { useNow } from '@/client/captions/useNow';
 import type { RoomPreferences } from '@/client/room/preferences';
 import { cn } from '@/shared/cn';
 import { speakerColor } from '@/shared/speaker-color';
@@ -17,14 +17,7 @@ const heightClass = { md: 'h-36', lg: 'h-44', xl: 'h-56' } as const;
  */
 export function CaptionBand({ size }: { size: RoomPreferences['captionSize'] }) {
   const { lines, speakers } = useCaptions();
-  const [now, setNow] = useState(() => Date.now());
-
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, []);
-
-  const visible = visibleLines(lines, Math.max(now, lines.at(-1)?.receivedAt ?? 0));
+  const visible = visibleLines(lines, useNow(lines.at(-1)?.receivedAt));
 
   return (
     <section

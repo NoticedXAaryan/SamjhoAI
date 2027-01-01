@@ -25,7 +25,18 @@ Browsers send audio and video directly to LiveKit, not through the proxy. Open t
 3. Route the app domain to `app` port 3000, and the LiveKit domain to `livekit` port 7880. Turn on HTTPS for both.
 4. Deploy. The app applies database migrations before it starts.
 
-`NEXT_PUBLIC_LIVEKIT_URL` and `BETTER_AUTH_URL` are built into the image, so rebuild after changing either.
+Nothing about your server is built into the image. After changing a setting, restart the app.
+
+### Email
+
+Set `SMTP_URL` and `MAIL_FROM` to let people reset a forgotten password. Any SMTP service works:
+
+```
+SMTP_URL=smtps://user:password@smtp.example.com:465
+MAIL_FROM=Samjho <no-reply@example.com>
+```
+
+Encode special characters in the password, for example `@` as `%40`. Without these settings there is no reset link, and nobody can recover a lost password.
 
 ## Check it
 

@@ -82,7 +82,7 @@ model Meeting {
   waitingRoom  Boolean              @default(false)
   locked       Boolean              @default(false)
   createdAt    DateTime             @default(now())
-  organizer    User                 @relation(fields: [organizerId], references: [id])
+  organizer    User                 @relation(fields: [organizerId], references: [id], onDelete: Cascade)
   organizerId  String
   transcripts  Transcript[]
   participants MeetingParticipant[]
@@ -110,7 +110,7 @@ model MeetingParticipant {
 
 model Transcript {
   id        String   @id @default(cuid())
-  meeting   Meeting  @relation(fields: [meetingId], references: [id])
+  meeting   Meeting  @relation(fields: [meetingId], references: [id], onDelete: Cascade)
   meetingId String
   /// Client-generated caption id. Makes a retried save idempotent.
   segmentId String?

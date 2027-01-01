@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { answerKnock, getLobby, HostOnlyError, requireHost, revokeEntry, updateRoomSettings } from '@/server/admission';
+import { answerKnock, getLobby, HostOnlyError, recentlyRemoved, requireHost, revokeEntry, updateRoomSettings } from '@/server/admission';
 import { getSession } from '@/server/auth';
 import { muteLiveKitMicrophone, removeLiveKitParticipant } from '@/server/livekit';
 import { HostActionSchema, RoomNameSchema } from '@/shared/validation';
@@ -27,8 +27,14 @@ async function handle({ params }: Context, change?: (roomName: string, hostId: s
   }
 }
 
+/** Polled by the host's page, which also keeps removed people out while their media token is still valid. */
 export function GET(_req: NextRequest, context: Context) {
-  return handle(context);
+  return handle(context, async (roomName, hostId) => {
+    const removed = await recentlyRemoved(roomName, hostId);
+    await Promise.all(removed.map((id) => removeLiveKitParticipant(roomName, id))).catch((error) => {
+      console.error('Removed participants could not be checked:', error);
+    });
+  });
 }
 
 export async function POST(req: NextRequest, context: Context) {

@@ -13,8 +13,9 @@ import {
 import { DisconnectReason } from 'livekit-client';
 import { endMeeting } from '@/app/dashboard/actions';
 import { CaptionProvider, useCaptions } from '@/client/captions/CaptionProvider';
-import { GestureRecognizer } from '@/client/captions/GestureRecognizer';
+import { useHandSigns } from '@/client/captions/useHandSigns';
 import { useSpeechCaptions } from '@/client/captions/useSpeechCaptions';
+import { useSpokenSigns } from '@/client/captions/useSpokenSigns';
 import { loadPreferences, savePreferences, type RoomPreferences } from '@/client/room/preferences';
 import { useHostControls } from '@/client/room/useHostControls';
 import { BrandLogo } from '@/components/brand/BrandLogo';
@@ -26,6 +27,8 @@ import { ControlBar, type Panel } from './ControlBar';
 import { Notices } from './Notices';
 import { PeoplePanel } from './PeoplePanel';
 import { SettingsPanel } from './SettingsPanel';
+import { OwnSign, SignPopups } from './SignOverlay';
+import { SignsPanel } from './SignsPanel';
 import { TranscriptPanel } from './TranscriptPanel';
 import { VideoStage } from './VideoStage';
 
@@ -81,7 +84,7 @@ export function MeetingRoom({ roomName, serverUrl, access, choices, onLeave, onE
 
   return (
     // LiveKit's stylesheet gives its own container height: 100%, so the height is set here.
-    <div className={cn('night h-dvh', preferences.highContrast && 'high-contrast')}>
+    <div className={cn('h-dvh', preferences.highContrast && 'high-contrast')}>
       <LiveKitRoom
         token={access.token}
         serverUrl={serverUrl}
@@ -165,6 +168,9 @@ function RoomContent({ roomName, access, preferences, onPreferencesChange, probl
     && (preferences.readCaptions || neededBy.length > 0);
   const speechError = useSpeechCaptions(captioningSpeech, preferences.language);
 
+  const signs = useHandSigns(preferences.handSigns, preferences.language, preferences.signPhrases);
+  useSpokenSigns(preferences.speakSigns, access.userId);
+
   const end = useCallback(async () => {
     setEnding(true);
     onEnding(true);
@@ -209,13 +215,17 @@ function RoomContent({ roomName, access, preferences, onPreferencesChange, probl
           {preferences.captionPosition === 'top' && captionBand}
           <div className="relative min-h-0 flex-1">
             <VideoStage />
-            <GestureRecognizer enabled={preferences.handSigns} language={preferences.language} />
+            <OwnSign signs={signs} phrases={preferences.signPhrases} />
+            {!preferences.readCaptions && <SignPopups ownId={access.userId} />}
           </div>
           {preferences.captionPosition === 'bottom' && captionBand}
         </main>
         {panel === 'people' && <PeoplePanel host={host} onClose={closePanel} onEnd={() => void end()} ending={ending} />}
         {panel === 'chat' && <ChatPanel chat={chat} onClose={closePanel} />}
         {panel === 'transcript' && <TranscriptPanel onClose={closePanel} />}
+        {panel === 'signs' && (
+          <SignsPanel signs={signs} preferences={preferences} onChange={onPreferencesChange} onClose={closePanel} />
+        )}
         {panel === 'settings' && (
           <SettingsPanel
             preferences={preferences}

@@ -51,3 +51,13 @@ export async function markMeetingEnded(roomName: string, organizerId: string) {
     data: { status: 'ended', endedAt: new Date() },
   });
 }
+
+/** Removes the meeting with its transcript and the names of everyone who came. */
+export async function deleteEndedMeeting(roomName: string, organizerId: string) {
+  await db.meeting.deleteMany({ where: { roomName, organizerId, status: 'ended' } });
+}
+
+export async function listActiveRooms(organizerId: string) {
+  const meetings = await db.meeting.findMany({ where: { organizerId, status: 'active' }, select: { roomName: true } });
+  return meetings.map(({ roomName }) => roomName);
+}

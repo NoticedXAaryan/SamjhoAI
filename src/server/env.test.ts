@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   EnvironmentConfigurationError,
-  validateBuildEnvironment,
+  getAuthEnvironment,
+  getMailEnvironment,
   validateProductionEnvironment,
 } from './env';
 
@@ -52,21 +53,15 @@ describe('production environment validation', () => {
     }
   });
 
-  it('requires build-time auth and browser configuration', () => {
-    expect(() => validateBuildEnvironment({ NODE_ENV: 'production' })).toThrow(
-      /BETTER_AUTH_SECRET[\s\S]*BETTER_AUTH_URL[\s\S]*NEXT_PUBLIC_LIVEKIT_URL/,
-    );
-    expect(() =>
-      validateBuildEnvironment({
-        NODE_ENV: 'production',
-        BETTER_AUTH_SECRET: '',
-        BETTER_AUTH_URL: '',
-        NEXT_PUBLIC_LIVEKIT_URL: '',
-      }),
-    ).toThrow(EnvironmentConfigurationError);
+  it('treats empty mail settings as no mail, and needs a sender with a server', () => {
+    const withMail = (SMTP_URL: string, MAIL_FROM: string) => ({ ...validProductionEnvironment, SMTP_URL, MAIL_FROM });
+    expect(getMailEnvironment(withMail('', ''))).toBeNull();
+    expect(getMailEnvironment(withMail('smtp://mail:25', 'a@b.example'))).toEqual({ smtpUrl: 'smtp://mail:25', from: 'a@b.example' });
+    expect(() => validateProductionEnvironment(withMail('smtp://mail:25', ''))).toThrow('MAIL_FROM is required');
   });
 
-  it('does not require production values for development builds', () => {
-    expect(validateBuildEnvironment({ NODE_ENV: 'development' })).toBeNull();
+  it('needs no configuration to build, and all of it to run', () => {
+    expect(getAuthEnvironment({ NODE_ENV: 'production', NEXT_PHASE: 'phase-production-build' })).toBeTruthy();
+    expect(() => getAuthEnvironment({ NODE_ENV: 'production' })).toThrow('BETTER_AUTH_SECRET');
   });
 });

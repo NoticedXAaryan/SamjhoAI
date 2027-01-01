@@ -19,25 +19,37 @@ const urlWithProtocols = (name: string, protocols: readonly string[]) =>
     `${name} must use ${protocols.join(' or ')}`,
   );
 
-const buildEnvironmentSchema = z.object({
+const authEnvironmentSchema = z.object({
   BETTER_AUTH_SECRET: secret('BETTER_AUTH_SECRET'),
   BETTER_AUTH_URL: urlWithProtocols('BETTER_AUTH_URL', ['http:', 'https:']),
-  NEXT_PUBLIC_LIVEKIT_URL: urlWithProtocols('NEXT_PUBLIC_LIVEKIT_URL', ['ws:', 'wss:']),
 });
 
-const productionEnvironmentSchema = buildEnvironmentSchema.extend({
+/** An empty value in a Compose file means the same as leaving it out. */
+const optional = <T extends z.ZodType>(schema: T) => z.preprocess((value) => value || undefined, schema.optional());
+
+const mailEnvironmentSchema = z.object({
+  SMTP_URL: optional(urlWithProtocols('SMTP_URL', ['smtp:', 'smtps:'])),
+  MAIL_FROM: optional(z.string()),
+});
+
+const productionEnvironmentSchema = authEnvironmentSchema.extend({
+  ...mailEnvironmentSchema.shape,
   NODE_ENV: z.literal('production'),
   DATABASE_URL: urlWithProtocols('DATABASE_URL', ['postgres:', 'postgresql:']),
   GUEST_SESSION_SECRET: secret('GUEST_SESSION_SECRET'),
   LIVEKIT_API_KEY: z.string().min(1, 'LIVEKIT_API_KEY is required'),
   LIVEKIT_API_SECRET: secret('LIVEKIT_API_SECRET'),
   LIVEKIT_URL: urlWithProtocols('LIVEKIT_URL', ['http:', 'https:']),
+  NEXT_PUBLIC_LIVEKIT_URL: urlWithProtocols('NEXT_PUBLIC_LIVEKIT_URL', ['ws:', 'wss:']),
+}).refine(({ SMTP_URL, MAIL_FROM }) => !SMTP_URL || MAIL_FROM, {
+  path: ['MAIL_FROM'],
+  message: 'MAIL_FROM is required with SMTP_URL',
 });
 
-const liveKitEnvironmentSchema = productionEnvironmentSchema.pick({
-  LIVEKIT_API_KEY: true,
-  LIVEKIT_API_SECRET: true,
-  LIVEKIT_URL: true,
+const liveKitEnvironmentSchema = z.object({
+  LIVEKIT_API_KEY: productionEnvironmentSchema.shape.LIVEKIT_API_KEY,
+  LIVEKIT_API_SECRET: productionEnvironmentSchema.shape.LIVEKIT_API_SECRET,
+  LIVEKIT_URL: productionEnvironmentSchema.shape.LIVEKIT_URL,
 });
 
 export type ProductionEnvironment = z.infer<typeof productionEnvironmentSchema>;
@@ -61,11 +73,6 @@ function parseEnvironment<T>(schema: z.ZodType<T>, environment: EnvironmentInput
   return result.data;
 }
 
-export function validateBuildEnvironment(environment: EnvironmentInput) {
-  if (environment.NODE_ENV !== 'production') return null;
-  return parseEnvironment(buildEnvironmentSchema, environment);
-}
-
 export function validateProductionEnvironment(
   environment: EnvironmentInput,
 ): ProductionEnvironment {
@@ -73,13 +80,34 @@ export function validateProductionEnvironment(
 }
 
 export function getAuthEnvironment(environment: EnvironmentInput = process.env) {
+  // Nothing is configured while an image is built, so that one image can run anywhere.
+  if (environment.NEXT_PHASE === 'phase-production-build') {
+    return { BETTER_AUTH_SECRET: 'only-used-while-building-the-application', BETTER_AUTH_URL: 'http://localhost:3000' };
+  }
   if (environment.NODE_ENV !== 'production') {
     return {
       BETTER_AUTH_SECRET: environment.BETTER_AUTH_SECRET,
       BETTER_AUTH_URL: environment.BETTER_AUTH_URL,
     };
   }
-  return parseEnvironment(buildEnvironmentSchema, environment);
+  return parseEnvironment(authEnvironmentSchema, environment);
+}
+
+/**
+ * Where browsers connect for media. Taken from an argument because Next.js
+ * replaces a literal `process.env.NEXT_PUBLIC_…` with its value at build time.
+ */
+export function getPublicLiveKitUrl(environment: EnvironmentInput = process.env) {
+  return parseEnvironment(
+    z.object({ NEXT_PUBLIC_LIVEKIT_URL: productionEnvironmentSchema.shape.NEXT_PUBLIC_LIVEKIT_URL }),
+    environment,
+  ).NEXT_PUBLIC_LIVEKIT_URL;
+}
+
+/** Null when this server has no way to send email. */
+export function getMailEnvironment(environment: EnvironmentInput = process.env) {
+  const { SMTP_URL, MAIL_FROM } = parseEnvironment(mailEnvironmentSchema, environment);
+  return SMTP_URL && MAIL_FROM ? { smtpUrl: SMTP_URL, from: MAIL_FROM } : null;
 }
 
 export function getGuestSessionSecret(environment: EnvironmentInput = process.env) {

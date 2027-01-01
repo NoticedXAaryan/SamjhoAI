@@ -21,6 +21,11 @@ export function addToFeed(lines: FeedLine[], caption: CaptionPacket, now: number
   return lines.with(index, line);
 }
 
+/** Signs for people who are not reading captions, and so have no band to see them in. */
+export function visibleSigns(lines: FeedLine[], now: number, ownId: string) {
+  return visibleLines(lines.filter((line) => line.type === 'gesture' && line.userId !== ownId), now);
+}
+
 /** The lines to show in the caption band, oldest first, as subtitles read. */
 export function visibleLines(lines: FeedLine[], now: number) {
   return lines

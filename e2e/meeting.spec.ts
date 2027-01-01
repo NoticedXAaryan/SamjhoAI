@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { expectAccessible, joinAsGuest, newPerson, signUp, startMeeting } from './helpers';
+import { browserSeeing, expectAccessible, joinAsGuest, newPerson, signUp, startMeeting } from './helpers';
 
 test('a guest is let in, reads the host, and the host keeps the transcript', async ({ browser }) => {
   const host = await newPerson(browser);
@@ -50,9 +50,15 @@ test('a guest is let in, reads the host, and the host keeps the transcript', asy
   });
 
   await test.step('every panel is accessible', async () => {
-    for (const name of ['Transcript', 'Chat', 'People (2)', 'Settings']) {
-      await guest.getByRole('button', { name, exact: true }).click();
+    for (const colorScheme of ['dark', 'light'] as const) {
+      await guest.emulateMedia({ colorScheme });
+      for (const name of ['Transcript', 'Chat', 'People (2)', 'Signs', 'Settings']) {
+        await guest.getByRole('button', { name, exact: true }).click();
+        await expectAccessible(guest);
+      }
+      await guest.getByRole('switch', { name: 'High contrast' }).click();
       await expectAccessible(guest);
+      await guest.getByRole('switch', { name: 'High contrast' }).click();
     }
   });
 
@@ -136,21 +142,51 @@ test('the API refuses people who have not been let in', async ({ browser }) => {
   expect(await post(`${api}/host`, { action: 'settings', waitingRoom: false })).toBe(403);
 });
 
-test('the hand-sign engine starts', async ({ browser }) => {
+test('a hand held to the camera is seen by everyone, without captions', async ({ browser }) => {
+  const signerBrowser = await browserSeeing('thumbs_up');
+  const signer = await newPerson(signerBrowser);
+  const reader = await newPerson(browser);
+  const path = await startMeeting(signer, { title: 'Signs', waitingRoom: false });
+  await joinAsGuest(reader, path, 'Asha');
+  await expect(reader.getByRole('button', { name: 'People (2)' })).toBeVisible();
+
+  await signer.getByRole('button', { name: 'Signs' }).click();
+  await expectAccessible(signer);
+  await signer.getByLabel('Thumb up says').fill('I agree');
+  await signer.getByRole('switch', { name: 'Recognise my hand signs' }).click();
+  await expect(signer.getByText('Sent: 👍 I agree')).toBeVisible({ timeout: 40_000 });
+  const popup = reader.getByRole('status', { name: 'Hand signs' });
+  await expect(popup).toContainText('Hari: I agree');
+
+  await test.step('a hand that stays up is not sent again', async () => {
+    await expect(popup).not.toContainText('I agree', { timeout: 20_000 });
+    await reader.getByRole('button', { name: 'Transcript' }).click();
+    await expect(reader.getByText('I agree')).toHaveCount(1);
+  });
+  await signerBrowser.close();
+});
+
+test('somebody can be pinned', async ({ browser }) => {
   const host = await newPerson(browser);
-  await startMeeting(host, { title: 'Signs', waitingRoom: false });
-  await host.getByRole('button', { name: 'Settings' }).click();
-  await host.getByRole('switch', { name: 'Recognise hand signs' }).click();
-  await expect(host.getByText('Loading hand signs…')).toBeVisible();
-  await expect(host.getByText('Loading hand signs…')).toBeHidden({ timeout: 40_000 });
-  await expect(host.getByText('Hand signs could not start')).toBeHidden();
+  const guest = await newPerson(browser);
+  const path = await startMeeting(host, { title: 'Interpreted', waitingRoom: false });
+  await joinAsGuest(guest, path, 'Asha');
+  const pin = host.getByRole('button', { name: 'Pin Asha' });
+  // Zero while the tile is moving.
+  const width = async () => (await host.locator('.lk-participant-tile', { has: pin }).boundingBox())?.width ?? 0;
+  await expect.poll(width).toBeGreaterThan(0);
+  const before = await width();
+  await pin.press('Enter');
+  await expect(pin).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(width).toBeGreaterThan(before * 1.3);
+  await expect(pin).toBeFocused();
 });
 
 test('on a phone, every control is on screen', async ({ browser }) => {
   const host = await newPerson(browser);
   await host.setViewportSize({ width: 360, height: 700 });
   await startMeeting(host, { title: 'On the bus', waitingRoom: false });
-  for (const name of ['Mute', 'Stop video', 'Captions', 'Transcript', 'Chat', 'People (1)', 'Settings', 'Leave']) {
+  for (const name of ['Mute', 'Stop video', 'Captions', 'Transcript', 'Chat', 'People (1)', 'Signs', 'Settings', 'Leave']) {
     await expect(host.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 });
   }
   await host.getByRole('button', { name: 'People (1)' }).click();

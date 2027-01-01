@@ -55,7 +55,4 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - run: >
-          docker build .
-          --build-arg BETTER_AUTH_URL=https://meet.example.com
-          --build-arg NEXT_PUBLIC_LIVEKIT_URL=wss://livekit.example.com
+      - run: docker build .
