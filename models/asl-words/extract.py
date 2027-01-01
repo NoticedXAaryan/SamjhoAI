@@ -107,6 +107,9 @@ def work(folder, signs, passes, worker):
                             out.write(json.dumps(line, separators=(',', ':')) + '\n')
                         except (KeyError, IndexError, ValueError, TypeError) as error:
                             print(name, error, flush=True)
+                        except RuntimeError as error:  # Rare, and MediaPipe does not recover from it by itself.
+                            print(name, error, flush=True)
+                            reader = Reader()
                         finally:
                             os.remove(current)
                     out.flush()
