@@ -6,6 +6,8 @@ import { MOMENTS, type Movement } from './movement';
 import { EXAMPLES, type TaughtSign } from './taught-signs';
 
 const STORAGE_KEY = 'samjho.signs.v1';
+/** What could not be read is moved here, and not lost. */
+const UNREADABLE_KEY = 'samjho.signs.unreadable';
 export const MAX_SIGNS = 300;
 
 /** Positions are stored as whole thousandths of a palm, which is finer than the camera sees. */
@@ -39,15 +41,14 @@ const MovementSchema = z
     return z.NEVER;
   });
 
-const FileSchema = z.object({
-  samjhoSigns: z.literal(1),
-  signs: z.array(z.object({
-    id: z.uuid(),
-    phrase: z.string().trim().min(1).max(MAX_PHRASE_LENGTH),
-    tolerance: z.number().min(0.05).max(0.5),
-    examples: z.array(MovementSchema).min(1).max(EXAMPLES),
-  })).max(MAX_SIGNS),
+const SignSchema = z.object({
+  id: z.uuid(),
+  phrase: z.string().trim().min(1).max(MAX_PHRASE_LENGTH),
+  tolerance: z.number().min(0.05).max(0.5),
+  examples: z.array(MovementSchema).min(1).max(EXAMPLES),
 });
+const FileSchema = z.object({ samjhoSigns: z.literal(1), signs: z.array(SignSchema).max(MAX_SIGNS) });
+const StoredSchema = z.object({ samjhoSigns: z.literal(1), signs: z.array(z.unknown()) });
 
 export function writeSigns(signs: readonly TaughtSign[]) {
   return JSON.stringify({
@@ -72,41 +73,79 @@ const none: TaughtSign[] = [];
 const listeners = new Set<() => void>();
 let current: TaughtSign[] | null = null;
 
-const getSigns = () => (current ??= readSigns(window.localStorage.getItem(STORAGE_KEY)) ?? none);
+/** One damaged sign does not take the others with it. */
+function load(): TaughtSign[] {
+  const text = window.localStorage.getItem(STORAGE_KEY);
+  if (!text) return none;
+  const signs: TaughtSign[] = [];
+  let damaged = false;
+  try {
+    for (const stored of StoredSchema.parse(JSON.parse(text)).signs) {
+      const sign = SignSchema.safeParse(stored);
+      if (sign.success) signs.push(sign.data);
+      else damaged = true;
+    }
+  } catch {
+    damaged = true;
+  }
+  if (damaged) window.localStorage.setItem(UNREADABLE_KEY, text);
+  return signs;
+}
+
+const getSigns = () => (current ??= load());
+
+function show(signs: TaughtSign[]) {
+  current = signs;
+  listeners.forEach((listener) => listener());
+}
 
 /** Returns false, and changes nothing, when the browser has no room left. */
-function setSigns(signs: TaughtSign[]) {
+function change(edit: (signs: TaughtSign[]) => TaughtSign[]) {
   try {
+    // Another tab may have changed them since.
+    const signs = edit(load());
+    if (signs.length > MAX_SIGNS) return false;
     window.localStorage.setItem(STORAGE_KEY, writeSigns(signs));
+    show(signs);
+    return true;
   } catch {
     return false;
   }
-  current = signs;
-  listeners.forEach((listener) => listener());
-  return true;
 }
 
-export const addSign = (sign: TaughtSign) => getSigns().length < MAX_SIGNS && setSigns([...getSigns(), sign]);
-export const removeSign = (id: string) => setSigns(getSigns().filter((sign) => sign.id !== id));
+export const addSign = (sign: TaughtSign) => change((signs) => [...signs, sign]);
+export const removeSign = (id: string) => change((signs) => signs.filter((sign) => sign.id !== id));
 export const renameSign = (id: string, phrase: string) =>
-  setSigns(getSigns().map((sign) => (sign.id === id ? { ...sign, phrase } : sign)));
+  change((signs) => signs.map((sign) => (sign.id === id ? { ...sign, phrase } : sign)));
 
 /** Adds signs from a file to the ones already here. Returns how many were new, or null if it could not. */
 export function importSigns(text: string) {
-  const signs = readSigns(text);
-  if (!signs) return null;
-  const known = new Set(getSigns().map(({ id }) => id));
-  const added = signs.filter(({ id }) => !known.has(id));
-  if (known.size + added.length > MAX_SIGNS) return null;
-  return setSigns([...getSigns(), ...added]) ? added.length : null;
+  const imported = readSigns(text);
+  if (!imported) return null;
+  let added = 0;
+  const done = change((signs) => {
+    const byId = new Map(signs.map((sign) => [sign.id, sign]));
+    for (const sign of imported) if (!byId.has(sign.id)) byId.set(sign.id, sign);
+    added = byId.size - signs.length;
+    return [...byId.values()];
+  });
+  return done ? added : null;
 }
+
+const onStorage = ({ key }: StorageEvent) => {
+  if (key === STORAGE_KEY || key === null) show(load());
+};
 
 /** The signs this browser has been taught. */
 export function useTaughtSigns() {
   return useSyncExternalStore(
     (listener) => {
+      if (listeners.size === 0) window.addEventListener('storage', onStorage);
       listeners.add(listener);
-      return () => listeners.delete(listener);
+      return () => {
+        listeners.delete(listener);
+        if (listeners.size === 0) window.removeEventListener('storage', onStorage);
+      };
     },
     getSigns,
     () => none,

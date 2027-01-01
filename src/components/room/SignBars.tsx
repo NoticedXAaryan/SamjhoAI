@@ -18,7 +18,7 @@ function Bar({ children }: { children: ReactNode }) {
 const messages: Partial<Record<HandSigns['state'], string>> = {
   'no-camera': 'Turn your camera on to use hand signs.',
   loading: 'Loading hand signs…',
-  failed: 'Hand signs could not start in this browser.',
+  failed: 'Hand signs stopped working.',
 };
 
 interface OwnProps {
@@ -55,17 +55,20 @@ export function OwnSigns({ signs, spelling, onSpellingChange }: OwnProps) {
             <span
               aria-hidden
               className="absolute inset-x-0 bottom-0 h-1 origin-left bg-accent"
-              style={{ animation: `hold ${HOLD_MS}ms linear` }}
+              // Full once it has been sent, for as long as the hand stays up.
+              style={held.done ? undefined : { animation: `hold ${HOLD_MS}ms linear` }}
             />
           </p>
         )}
       </div>
       {draft && <Button size="sm" variant="secondary" onClick={signs.undoLetter}>Undo letter</Button>}
-      {state !== 'failed' && (
-        <Button size="sm" variant="secondary" onClick={() => onSpellingChange(!spelling)}>
-          {spelling ? 'Use signs' : 'Spell words'}
-        </Button>
-      )}
+      {state === 'failed'
+        ? <Button size="sm" variant="secondary" onClick={signs.retry}>Try again</Button>
+        : (
+          <Button size="sm" variant="secondary" onClick={() => onSpellingChange(!spelling)}>
+            {spelling ? 'Use signs' : 'Spell words'}
+          </Button>
+        )}
     </Bar>
   );
 }

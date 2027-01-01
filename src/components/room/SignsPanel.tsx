@@ -35,9 +35,7 @@ export function SignsPanel({ signs, preferences, onChange, onClose }: Props) {
         />
         <section className="space-y-3">
           <h3 className="border-b pb-1 text-muted">Your own signs</h3>
-          {signs.state === 'ready'
-            ? <TeachSign signs={signs} />
-            : <p>{signs.state === 'loading' ? 'Getting ready…' : 'Turn on hand signs and your camera to teach Samjho a sign.'}</p>}
+          <TeachSign signs={signs} />
           <TaughtSigns heldId={signs.held?.id} />
         </section>
         <section>

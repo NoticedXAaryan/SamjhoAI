@@ -29,11 +29,11 @@ The code is in `src/client/captions`.
 Everything happens in the signer's browser, and the model and its engine are served by this app, so no video leaves the device for recognition. The code is in `src/client/signs`.
 
 1. `sign-worker.ts` runs MediaPipe in a background thread, up to 20 times a second. It finds 21 joints on each of two hands, and names seven built-in handshapes. It uses the graphics chip if that is quick, otherwise the processor.
-2. `movement.ts` turns joints into something comparable: handshapes and paths measured in the signer's own palms, so distance from the camera, place in the picture and speed do not matter. Two movements are compared with dynamic time warping.
+2. `movement.ts` turns joints into something comparable: handshapes and paths measured in the signer's own palms, so distance from the camera, place in the picture and speed do not matter. A wrist turned by up to 15 degrees does not either. Two movements are compared with dynamic time warping.
 3. `alphabet.ts` reads the ASL alphabet, when the signer turns spelling on. A small network, trained here on [public samples](../models/asl-alphabet/README.md), names the letter. It stays silent when unsure, or when the hand is unlike every example of that letter. `speller.ts` joins held letters into words, which readers see growing and which are finished when the hand is lowered.
-4. `sign-reader.ts` decides what was signed. A still sign is sent after 0.8 seconds. A moving sign is sent as soon as it ends. Either is sent once, until the hand changes.
+4. `sign-reader.ts` decides what was signed. A still sign is sent after 0.8 seconds. A hand that leaves the place where it began to hold starts that time again. A moving sign is sent when the hands stop, in case it is only the start of a longer one. Either is sent once, until the hand changes.
 
-Seven signs are built in. All others are taught: three recordings set both the sign and how much it may vary. Taught signs are kept in the browser as joint positions, never video, and can be saved to a file and shared. A file is a plain list of signs, so a set for one sign language can be built up by its signers and passed around.
+Seven signs are built in. All others are taught. The signer says whether the sign moves or is held, because one recording cannot tell a quick movement from a hand on its way up. Three recordings then set both the sign and how much it may vary. Taught signs are kept in the browser as joint positions, never video, and can be saved to a file and shared. A file is a plain list of signs, so a set for one sign language can be built up by its signers and passed around.
 
 What this cannot do: tell apart signs that differ only in where they are made on the body, or in the face, and follow sentences. That needs a model trained on each language.
 

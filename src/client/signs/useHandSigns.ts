@@ -19,6 +19,12 @@ const READ_EVERY_MS = 50;
 /** Rest between readings however slow they are, which leaves the computer time for the call itself. */
 const SHORTEST_PAUSE_MS = 12;
 const SENT_SHOWN_MS = 2_000;
+/** One picture can fail for no lasting reason. This many in a row mean that the engine has to be started again. */
+const MOST_FAILURES = 5;
+/** After a lesson the hand is still up. It has to be lowered for this long before signs are sent. */
+const LOWERED_MS = 300;
+/** Some people always have a hand in view. */
+const LONGEST_LOWERING_MS = 5_000;
 
 export interface SignLabel {
   id: string;
@@ -29,8 +35,8 @@ export interface SignLabel {
 
 export interface HandSigns {
   state: 'off' | 'no-camera' | 'loading' | 'ready' | 'failed';
-  /** The sign being held now, sent once it has been held long enough. */
-  held: SignLabel | null;
+  /** The sign being held now, sent once it has been held long enough. `done` once it has been. */
+  held: (SignLabel & { done: boolean }) | null;
   /** What was just sent, for a moment. */
   sent: SignLabel | null;
   /** What has been spelled and not sent yet. */
@@ -41,6 +47,8 @@ export interface HandSigns {
   watch: (onReading: (reading: Reading) => void) => () => void;
   /** While teaching, nothing is sent to the room. */
   setTeaching: (teaching: boolean) => void;
+  /** Starts again after `failed`. */
+  retry: () => void;
 }
 
 /** Sends a caption when the local camera sees a sign. */
@@ -52,7 +60,8 @@ export function useHandSigns(
   const camera = cameraTrack?.track as LocalTrack | undefined;
   const taught = useTaughtSigns();
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading');
-  const [held, setHeld] = useState<SignLabel | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [held, setHeld] = useState<HandSigns['held']>(null);
   const [sent, setSent] = useState<SignLabel | null>(null);
   const [draft, setDraft] = useState('');
   const active = enabled && isCameraEnabled && Boolean(camera);
@@ -75,9 +84,10 @@ export function useHandSigns(
     camera.attach(video);
 
     let reader = new SignReader();
-    let engine: SignEngine | null = null;
+    const everything = new AbortController();
+    let hasRestarted = false;
+    let lowering: { since: number; lastHand: number } | null = null;
     let alphabet: Alphabet | null = null;
-    let stopped = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let sentTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -132,8 +142,18 @@ export function useHandSigns(
       announce({ id: 'spelled', phrase: now.finished });
     };
 
+    /** Whether the hand that took part in a lesson is still up. */
+    const isLowering = ({ time, hands }: Reading) => {
+      if (!lowering) return false;
+      if (hands.length > 0) lowering.lastHand = time;
+      if (time - lowering.lastHand >= LOWERED_MS || time - lowering.since >= LONGEST_LOWERING_MS) lowering = null;
+      return lowering !== null;
+    };
+
     const handle = (reading: Reading) => {
       watchers.current.forEach((onReading) => onReading(reading));
+      if (teaching.current) lowering = { since: reading.time, lastHand: reading.time };
+      else if (isLowering(reading)) return;
       if (teaching.current || latest.current.spelling) {
         reader = new SignReader();
         setHeld(null);
@@ -146,40 +166,59 @@ export function useHandSigns(
         setDraft('');
       }
       const result = reader.update(reading, latest.current.taught);
-      setHeld((shown) => (shown?.id === (result.held && label(result.held).id) ? shown : result.held && label(result.held)));
+      const now = result.held && { ...label(result.held), done: result.done };
+      setHeld((shown) => (shown?.id === now?.id && shown?.done === now?.done ? shown : now));
       if (result.sent) send(result.sent, reading.guess?.score ?? 1);
     };
 
-    const run = async (running: SignEngine) => {
-      const started = performance.now();
-      if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && video.videoWidth > 0) {
-        const reading = await running.read(video);
-        if (stopped) return;
-        handle(reading);
-      }
-      const pause = Math.max(SHORTEST_PAUSE_MS, READ_EVERY_MS - (performance.now() - started));
-      timer = setTimeout(() => void run(running).catch(fail), pause);
-    };
     const fail = (error: unknown) => {
-      if (stopped) return;
+      if (everything.signal.aborted) return;
+      everything.abort();
       console.error('Hand signs stopped:', error);
       setHeld(null);
       setState('failed');
     };
 
-    Promise.all([SignEngine.start(), Alphabet.asl()]).then(([started, letters]) => {
-      if (stopped) return started.close();
-      engine = started;
+    const start = async () => {
+      const current = new AbortController();
+      const signal = AbortSignal.any([everything.signal, current.signal]);
+      const [engine, letters] = await Promise.all([SignEngine.start(signal), Alphabet.asl()]);
+      signal.throwIfAborted();
       alphabet = letters;
       setState('ready');
-      return run(started);
-    }).catch(fail);
+
+      let failures = 0;
+      const run = async () => {
+        const started = performance.now();
+        try {
+          if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && video.videoWidth > 0) {
+            const reading = await engine.read(video);
+            if (signal.aborted) return;
+            handle(reading);
+            failures = 0;
+          }
+        } catch (error) {
+          if (signal.aborted) return;
+          if (++failures >= MOST_FAILURES) {
+            current.abort();
+            if (hasRestarted) return fail(error);
+            hasRestarted = true;
+            setHeld(null);
+            setState('loading');
+            return void start().catch(fail);
+          }
+        }
+        const pause = Math.max(SHORTEST_PAUSE_MS, READ_EVERY_MS - (performance.now() - started));
+        timer = setTimeout(() => void run(), pause);
+      };
+      void run();
+    };
+    start().catch(fail);
 
     return () => {
-      stopped = true;
+      everything.abort();
       clearTimeout(timer);
       clearTimeout(sentTimer);
-      engine?.close();
       camera.detach(video);
       setState('loading');
       setHeld(null);
@@ -187,7 +226,7 @@ export function useHandSigns(
       setDraft('');
       words.clear();
     };
-  }, [active, camera, publish]);
+  }, [active, attempt, camera, publish]);
 
   const watch = useCallback((onReading: (reading: Reading) => void) => {
     const { current } = watchers;
@@ -201,6 +240,8 @@ export function useHandSigns(
     teaching.current = value;
   }, []);
 
+  const retry = useCallback(() => setAttempt((count) => count + 1), []);
+
   const shown = !enabled ? 'off' : !active ? 'no-camera' : state;
-  return { state: shown, held, sent, draft, undoLetter, camera, watch, setTeaching };
+  return { state: shown, held, sent, draft, undoLetter, camera, watch, setTeaching, retry };
 }

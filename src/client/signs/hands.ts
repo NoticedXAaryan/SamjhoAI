@@ -62,6 +62,7 @@ export function mirrored(pose: Pose): Pose {
 export function bothHands({ hands }: Reading): { left: Pose; right: Pose } | null {
   if (hands.length < 2) return null;
   const [a, b] = hands;
-  const aIsLeft = a.side === b.side ? a.points[WRIST].x < b.points[WRIST].x : a.side === 'left';
+  // The camera faces the signer, so their left hand is on the right of the picture.
+  const aIsLeft = a.side === b.side ? a.points[WRIST].x > b.points[WRIST].x : a.side === 'left';
   return aIsLeft ? { left: poseOf(a), right: poseOf(b) } : { left: poseOf(b), right: poseOf(a) };
 }

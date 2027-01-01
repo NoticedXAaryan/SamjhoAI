@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { HAND_SIGNS } from '@/shared/gestures';
 import type { Hand, Reading } from './hands';
 import { handFrom, type Photo } from './photos.fixture';
 import { SignReader } from './sign-reader';
+import { movementFrom, type Kind, type Movement } from './movement';
 import { learn, type TaughtSign } from './taught-signs';
 
 const TICK_MS = 50;
@@ -53,8 +55,17 @@ const down: Path = (progress) => ({ y: progress * 0.9 });
 const circle: Path = (progress) => ({ x: 0.3 * Math.cos(progress * 2 * Math.PI), y: 0.3 * Math.sin(progress * 2 * Math.PI) });
 const circleBack: Path = (progress) => circle(1 - progress);
 
+function examples(kind: Kind, ...takes: Reading[][]) {
+  return takes.map((take) => {
+    const example = movementFrom(take, kind);
+    if (typeof example === 'string') throw new Error(example);
+    return example;
+  });
+}
+
 function teach(id: string, performance: Performance): TaughtSign {
-  const lesson = learn([1, 2, 3].map((seed) => perform({ ...performance, takes: (performance.takes ?? 1_200) * (0.85 + seed * 0.075), seed })));
+  const takes = [1, 2, 3].map((seed) => perform({ ...performance, takes: (performance.takes ?? 1_200) * (0.85 + seed * 0.075), seed }));
+  const lesson = learn(examples(performance.path ? 'moving' : 'held', ...takes));
   if ('problem' in lesson) throw new Error(lesson.problem);
   return { id, phrase: id, ...lesson };
 }
@@ -129,15 +140,96 @@ describe('on a slow computer', () => {
   it('does not invent the movement of a hand that was out of view', () => {
     const hidden = perform({ photo: 'fist', path: across })
       .map((reading) => (reading.time > 700 && reading.time < 1_500 ? { ...reading, hands: [] } : reading));
-    expect(learn([hidden, hidden, hidden])).toHaveProperty('problem', expect.stringContaining('not in view'));
+    expect(movementFrom(hidden, 'moving')).toBe('not-seen');
   });
 });
 
-describe('learn', () => {
-  it('asks again when there was no hand, or the examples disagree', () => {
+describe('similar signs', () => {
+  const tap: Path = (progress) => ({ x: 0.3 * Math.sin(progress * Math.PI) });
+  const acrossThenDown: Path = (progress) => (progress < 0.5 ? { x: progress * 1.8 } : { x: 0.9, y: (progress - 0.5) * 1.8 });
+  const alike = [
+    ...signs,
+    teach('tap', { photo: 'fist', path: tap, takes: 700 }),
+    teach('across then down', { photo: 'fist', path: acrossThenDown, takes: 1_800 }),
+  ];
+
+  it('does not take a resting hand for a small movement', () => {
+    expect(sentBy(alike, { photo: 'fist', takes: 4_000 })).toEqual([]);
+    expect(sentBy(alike, { photo: 'fist', path: tap, takes: 700 })).toEqual(['tap']);
+  });
+
+  it('waits for the end of a sign that begins like another', () => {
+    expect(sentBy(alike, { photo: 'fist', path: across })).toEqual(['fist across']);
+    expect(sentBy(alike, { photo: 'fist', path: acrossThenDown, takes: 1_800 })).toEqual(['across then down']);
+  });
+
+  it('tells a sign made with two hands from the same one made with one', () => {
+    const both = [teach('one', { photo: 'victory' }), teach('two', { photo: 'victory', other: 'victory' })];
+    expect(sentBy(both, { photo: 'victory' })).toEqual(['one']);
+    expect(sentBy(both, { photo: 'victory', other: 'victory' })).toEqual(['two']);
+  });
+
+  it('keeps two hands apart when the model gives both the same side', () => {
+    const sameSide = perform({ photo: 'openPalm', other: 'openPalm', path: down, seed: 5 })
+      .map((reading, index) => (index % 2 ? reading : { ...reading, hands: reading.hands.map((hand) => ({ ...hand, side: 'right' as const })) }));
+    const reader = new SignReader();
+    const sent = sameSide.map((reading) => reader.update(reading, signs).sent).filter((seen) => seen !== null);
+    expect(sent.map(({ sign }) => 'id' in sign && sign.id)).toEqual(['both down']);
+  });
+});
+
+describe('built-in signs', () => {
+  const yes = { sign: HAND_SIGNS[0], score: 0.9 };
+  const builtIn = (taught: TaughtSign[], performance: Performance) => {
+    const reader = new SignReader();
+    return perform(performance)
+      .map((reading) => reader.update({ ...reading, guess: yes }, taught).sent)
+      .filter((seen) => seen !== null)
+      .map(({ kind }) => kind);
+  };
+
+  it('are sent from a hand held still, and not from one that keeps waving', () => {
+    const wave: Path = (progress) => ({ x: 0.35 * Math.sin(progress * 16 * Math.PI) });
+    expect(builtIn([], { photo: 'openPalm' })).toEqual(['built-in']);
+    for (const tick of [50, 100]) expect(builtIn([], { photo: 'openPalm', path: wave, takes: 4_000, tick }).length).toBeLessThanOrEqual(1);
+  });
+
+  it('are not sent in place of a movement made with the same handshape', () => {
+    // Long enough afterwards for a slow computer to see that the hand has stopped.
+    const thenRest: Path = (progress) => across(Math.min(1, progress * 2));
+    for (const tick of [50, 100, 200, 400]) {
+      expect(builtIn(signs, { photo: 'fist', path: thenRest, takes: 2_400, tick }), `${tick} ms`).toEqual(['taught']);
+    }
+  });
+
+  it('are not sent for the handshape that a movement ends in', () => {
+    const long: Path = (progress) => across(Math.min(1, progress * 3));
+    expect(builtIn(signs, { photo: 'fist', path: long, takes: 3_600 })).toEqual(['taught']);
+  });
+});
+
+describe('learning', () => {
+  it('says what was wrong with an example', () => {
     const empty = perform({ photo: 'fist' }).map((reading) => ({ ...reading, hands: [] }));
-    expect(learn([empty, empty, empty])).toHaveProperty('problem', expect.stringContaining('not in view'));
-    expect(learn([perform({ photo: 'fist', path: across }), perform({ photo: 'fist', path: back }), perform({ photo: 'fist', path: down })]))
+    expect(movementFrom(empty, 'held')).toBe('not-seen');
+    expect(movementFrom(perform({ photo: 'fist' }), 'moving')).toBe('did-not-move');
+    expect(movementFrom(perform({ photo: 'fist', path: across, takes: 2_000 }), 'held')).toBe('moved');
+  });
+
+  it('finds the sign inside the waiting', () => {
+    const [example] = examples('moving', perform({ photo: 'fist', path: across, takes: 800 })) as [Movement];
+    expect(example.duration).toBeGreaterThan(600);
+    expect(example.duration).toBeLessThan(1_000);
+  });
+
+  it('follows the hand that moves, not the one at rest', () => {
+    const still = flip(handFrom('openPalm'));
+    const takes = perform({ photo: 'fist', path: across }).map((reading, index) => ({ ...reading, hands: index % 5 < 2 ? [still] : [...reading.hands, ...(index % 5 === 4 ? [still] : [])] }));
+    expect(movementFrom(takes, 'moving')).toMatchObject({ hands: 1, duration: expect.any(Number) });
+  });
+
+  it('asks for examples that are alike', () => {
+    expect(learn(examples('moving', ...[across, back, down].map((path) => perform({ photo: 'fist', path })))))
       .toHaveProperty('problem', expect.stringContaining('too different'));
   });
 });

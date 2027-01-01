@@ -4,6 +4,8 @@ import type { HandsFound, WorkerAnswer } from './sign-worker';
 
 /** Plenty for the model, which works on a small picture anyway. */
 const FRAME_HEIGHT = 480;
+/** Long enough for the worker to move from the graphics chip to the processor. */
+const LONGEST_READ_MS = 15_000;
 
 /** Reads hands on this device. Nothing it sees is sent anywhere. */
 export class SignEngine {
@@ -14,15 +16,19 @@ export class SignEngine {
       if (data.type === 'hands') this.waiting?.resolve(data.result);
       if (data.type === 'failed') this.waiting?.reject(new Error(data.reason));
     };
+    worker.onerror = (event) => this.waiting?.reject(new Error(event.message || 'The worker stopped.'));
   }
 
-  static start() {
-    const worker = new Worker(new URL('./sign-worker.ts', import.meta.url));
+  /** Aborting stops the worker, also while it is still loading. */
+  static start(signal: AbortSignal) {
     return new Promise<SignEngine>((resolve, reject) => {
+      signal.throwIfAborted();
+      const worker = new Worker(new URL('./sign-worker.ts', import.meta.url));
       const fail = (reason: string) => {
         worker.terminate();
         reject(new Error(reason));
       };
+      signal.addEventListener('abort', () => fail('Stopped.'), { once: true });
       worker.onerror = (event) => fail(event.message || 'The worker could not start.');
       worker.onmessage = ({ data }: MessageEvent<WorkerAnswer>) => {
         if (data.type === 'ready') resolve(new SignEngine(worker));
@@ -36,10 +42,7 @@ export class SignEngine {
     const aspect = video.videoWidth / video.videoHeight;
     const height = Math.min(FRAME_HEIGHT, video.videoHeight);
     const frame = await createImageBitmap(video, { resizeHeight: height, resizeWidth: Math.round(height * aspect) });
-    const { landmarks, handedness, gestures } = await new Promise<HandsFound>((resolve, reject) => {
-      this.waiting = { resolve, reject };
-      this.worker.postMessage({ frame, time }, [frame]);
-    });
+    const { landmarks, handedness, gestures } = await this.ask(frame, time);
     return {
       time,
       guess: signFrom(gestures),
@@ -51,7 +54,12 @@ export class SignEngine {
     };
   }
 
-  close() {
-    this.worker.terminate();
+  private ask(frame: ImageBitmap, time: number) {
+    let timer: ReturnType<typeof setTimeout>;
+    return new Promise<HandsFound>((resolve, reject) => {
+      this.waiting = { resolve, reject };
+      timer = setTimeout(() => reject(new Error('The worker did not answer.')), LONGEST_READ_MS);
+      this.worker.postMessage({ frame, time }, [frame]);
+    }).finally(() => clearTimeout(timer));
   }
 }

@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
+import NotFound from '@/app/not-found';
 import { BrandLogo } from '@/components/brand/BrandLogo';
 import { MeetingEntry } from '@/components/room/MeetingEntry';
 import { buttonClass } from '@/components/ui/Button';
@@ -12,7 +12,8 @@ export const metadata: Metadata = { title: 'Meeting', robots: { index: false } }
 
 export default async function MeetingPage({ params }: { params: Promise<{ id: string }> }) {
   const [meeting, session] = await Promise.all([findMeeting((await params).id), getSession()]);
-  if (!meeting) notFound();
+  // `notFound()` would send a blank page that only appears once scripts have run, and mistyped links are common.
+  if (!meeting) return <NotFound />;
 
   if (meeting.status === 'ended') {
     return (

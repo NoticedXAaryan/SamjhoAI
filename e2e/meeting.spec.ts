@@ -265,14 +265,17 @@ test('somebody teaches Samjho a moving sign, and keeps it', async ({ browser }) 
   await expectAccessible(signer);
 
   await signer.getByRole('button', { name: 'Teach this sign' }).click();
+  await signer.getByRole('button', { name: 'Stop teaching' }).click();
+  await signer.getByRole('button', { name: 'Teach this sign' }).click();
+  await expect(signer.getByText('Example 1 of 3', { exact: true })).toBeInViewport();
   const learned = signer.getByText('Learned “Good morning”.');
-  const countdown = signer.getByText(/example \d of 3/i);
+  const lesson = signer.getByRole('status', { name: 'Lesson' });
   // Three examples, and any that a busy machine could not follow are asked for again.
   for (let take = 1; take <= 6; take++) {
-    await expect(countdown.or(learned)).toBeVisible();
+    await expect(lesson.filter({ hasText: 'Get ready' }).or(learned)).toBeAttached();
     if (await learned.isVisible()) break;
     await signer.evaluate(() => window.fakeHand.reset());
-    await expect(signer.getByText('Sign now')).toBeVisible();
+    await expect(lesson).toHaveText('Sign now');
     await signer.evaluate((ms) => window.fakeHand.sweep(ms), 1_100 + take * 100);
   }
   await expect(learned).toBeVisible();
