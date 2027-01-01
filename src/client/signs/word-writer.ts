@@ -11,7 +11,7 @@ const CHOOSE_MS = 6_000;
 /** Nobody takes longer over one word. Hands in view for this long are doing something else. */
 const LONGEST_MS = 5_000;
 /** Written down without asking. `models/asl-words/README.md` shows what each choice costs. */
-export const SURE = 0.6;
+export const SURE = 0.5;
 /** Offered as a choice. Below this it could be anything. */
 const POSSIBLE = 0.1;
 

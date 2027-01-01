@@ -11,7 +11,7 @@
 | `src/client` | Browser-only logic: captions, room preferences, host controls. |
 | `src/server` | Database, sessions, LiveKit and permissions. Never imported by the browser. |
 | `src/shared` | Types, validation and small pure functions that both sides use. |
-| `models` | What the ASL alphabet is trained from, and how well it does. |
+| `models` | What the ASL alphabet and words are trained from, and how well they do. |
 | `e2e` | Whole meetings in real browsers. |
 
 ## Checks

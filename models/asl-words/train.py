@@ -1,7 +1,9 @@
 """Trains the network that reads ASL words. Needs: pip install jax optax numpy
 
-    python models/asl-words/train.py <folder from features.mjs> evaluate   learns from the training signers, tests on others
-    python models/asl-words/train.py <folder from features.mjs> write      learns from everybody and writes the model
+    python models/asl-words/train.py <folder from features.mjs> [epochs]
+
+It learns from the training signers, tests on people it has never seen, and writes the model the app uses. The people
+in the test are never trained on, not even for the final model, so that the accuracy printed is that of the model in use.
 """
 import base64
 import json
@@ -13,8 +15,8 @@ import jax.numpy as jnp
 import numpy as np
 import optax
 
-FOLDER, MODE = sys.argv[1], sys.argv[2]
-EPOCHS = int(sys.argv[3]) if len(sys.argv) > 3 else 60
+FOLDER = sys.argv[1]
+EPOCHS = int(sys.argv[2]) if len(sys.argv) > 2 else 60
 CHANNELS, BLOCKS, KERNEL, BATCH = 160, 3, 5, 128
 MODEL = 'src/client/signs/asl-words.json'
 
@@ -136,14 +138,8 @@ def write(model):
 
 
 values, labels = load('train', CHANGES)
-if MODE == 'evaluate':
-    model = train(values, labels, 1)
-    for split in ('val', 'test'):
-        held, answers = load(split, 1)
-        report(split, chances(model, held), answers)
-    if '--write' in sys.argv:
-        write(model)
-else:
-    others = [load(split, 1) for split in ('val', 'test')]
-    values = np.concatenate([values] + [np.repeat(held, CHANGES, 1) for held, _ in others])
-    write(train(values, np.concatenate([labels] + [answers for _, answers in others]), 1))
+model = train(values, labels, 1)
+for split in ('val', 'test'):
+    held, answers = load(split, 1)
+    report(split, chances(model, held), answers)
+write(model)

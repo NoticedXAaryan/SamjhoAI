@@ -59,7 +59,7 @@ export function OwnSigns({ signs, mode, onModeChange }: OwnProps) {
               <span className="min-w-0 truncate">Sent: {sent.picture} {sent.phrase}</span>
             </p>
           )}
-          {!sent && choices.length > 0 && <p className="truncate">{choices.length > 1 ? 'Which word was it?' : 'Was it this?'}</p>}
+          {!sent && choices.length > 0 && <p className="leading-tight">{choices.length > 1 ? 'Which word was it?' : 'Was it this?'}</p>}
           {isIdle && <p className="text-base leading-tight text-muted">{unclear ? 'That one was not clear. Sign it again, or spell it.' : message}</p>}
         </div>
         {!sent && draft && (
@@ -80,7 +80,11 @@ export function OwnSigns({ signs, mode, onModeChange }: OwnProps) {
           </p>
         )}
       </div>
-      {choices.map((word) => <Button key={word} size="sm" onClick={() => signs.choose(word)}>{word}</Button>)}
+      {choices.length > 0 && (
+        <div className="flex flex-wrap justify-end gap-2">
+          {choices.map((word) => <Button key={word} size="sm" onClick={() => signs.choose(word)}>{word}</Button>)}
+        </div>
+      )}
       {draft && choices.length === 0 && (
         <Button size="sm" variant="secondary" onClick={signs.undo}>{mode === 'letters' ? 'Undo letter' : 'Undo word'}</Button>
       )}

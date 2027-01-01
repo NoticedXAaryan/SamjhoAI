@@ -6,7 +6,7 @@
 Every pass takes about 12 more recordings of each of the 250 signs for training, and a few for testing.
 Stopping is safe: it goes on where it was.
 """
-import io
+import http.client
 import json
 import os
 import re
@@ -95,7 +95,7 @@ def work(folder, signs, passes, worker):
                     try:
                         request = urllib.request.Request(f'{SOURCE}/data/{DATASET}/{split}/{sign}.tar', headers={'Range': f"bytes={progress['next']}-{progress['next'] + count * CLIP_BYTES}"})
                         recordings, length = whole_recordings(urllib.request.urlopen(request, timeout=120).read())
-                    except OSError as error:
+                    except (OSError, http.client.HTTPException) as error:
                         print(sign, split, error, flush=True)
                         continue
                     for name, video in recordings:
