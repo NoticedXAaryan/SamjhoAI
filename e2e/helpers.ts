@@ -131,6 +131,8 @@ export async function reuseToken(page: Page, body: string) {
 }
 
 export async function expectAccessible(page: Page) {
+  // Next.js sends the title a moment after the page.
+  await expect(page).toHaveTitle(/./);
   const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
   expect(violations.map(({ id, nodes }) => ({ id, nodes: nodes.map((node) => node.html) }))).toEqual([]);
 }

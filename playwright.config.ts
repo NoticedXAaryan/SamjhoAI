@@ -6,7 +6,8 @@ const baseURL = 'http://localhost:3000';
 export default defineConfig({
   testDir: 'e2e',
   fullyParallel: true,
-  workers: 2,
+  // Finding hands without a graphics chip takes most of a small machine.
+  workers: process.env.CI ? 1 : 2,
   timeout: 60_000,
   expect: { timeout: 15_000 },
   retries: process.env.CI ? 1 : 0,
