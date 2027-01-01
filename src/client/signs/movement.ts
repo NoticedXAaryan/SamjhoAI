@@ -20,26 +20,30 @@ const WARP = 4;
 const STILL_PATH = 0.6;
 const STILL_SHAPE = 0.25;
 /** Fast hands blur, and the model loses them for a few pictures. */
-const LONGEST_GAP_MS = 500;
+const LONGEST_LOSS_MS = 500;
+/** Pictures themselves can be this far apart on a slow computer. */
+const LONGEST_GAP_MS = 1_000;
 /** Small paths are compared as if they were this big, or their noise would count as movement. */
 const SMALLEST_REACH = 1.5;
 
 interface Track {
   time: number;
+  /** Which reading this was, to tell a slow computer from a lost hand. */
+  reading: number;
   poses: Pose[];
 }
 
 /** Every way the readings could show a sign with this many hands. */
 export function tracksOf(readings: readonly Reading[], hands: 1 | 2): Track[][] {
   if (hands === 2) {
-    return [readings.flatMap((reading) => {
+    return [readings.flatMap((reading, index) => {
       const both = bothHands(reading);
-      return both ? [{ time: reading.time, poses: [both.left, both.right] }] : [];
+      return both ? [{ time: reading.time, reading: index, poses: [both.left, both.right] }] : [];
     })];
   }
-  return (['right', 'left'] as const).map((side) => readings.flatMap((reading) => {
+  return (['right', 'left'] as const).map((side) => readings.flatMap((reading, index) => {
     const hand = reading.hands.find((candidate) => candidate.side === side);
-    return hand ? [{ time: reading.time, poses: [side === 'left' ? mirrored(poseOf(hand)) : poseOf(hand)] }] : [];
+    return hand ? [{ time: reading.time, reading: index, poses: [side === 'left' ? mirrored(poseOf(hand)) : poseOf(hand)] }] : [];
   }));
 }
 
@@ -53,8 +57,9 @@ export function sample(track: readonly Track[], from: number, to: number, count:
     while (next < track.length - 1 && track[next].time < time) next++;
     const before = track[next - 1];
     const after = track[next];
-    if (after.time - before.time > LONGEST_GAP_MS) return null;
-    if (before.time - time > LONGEST_GAP_MS / 2 || time - after.time > LONGEST_GAP_MS / 2) return null;
+    const wasLost = after.reading > before.reading + 1;
+    if (after.time - before.time > (wasLost ? LONGEST_LOSS_MS : LONGEST_GAP_MS)) return null;
+    if (before.time - time > LONGEST_LOSS_MS / 2 || time - after.time > LONGEST_LOSS_MS / 2) return null;
     const share = Math.min(1, Math.max(0, (time - before.time) / (after.time - before.time || 1)));
     moments.push({ poses: before.poses.map((pose, hand) => between(pose, after.poses[hand], share)) });
   }
@@ -134,7 +139,7 @@ export function movementFrom(readings: readonly Reading[]): Movement | null {
   const seen = readings.filter((reading) => reading.hands.length > 0);
   if (seen.length < 4 || seen.length < readings.length * 0.4) return null;
   const hands = seen.filter((reading) => reading.hands.length === 2).length > seen.length * 0.6 ? 2 : 1;
-  const track = tracksOf(seen, hands).reduce((longest, other) => (other.length > longest.length ? other : longest));
+  const track = tracksOf(readings, hands).reduce((longest, other) => (other.length > longest.length ? other : longest));
   if (track.length < 4) return null;
 
   const from = track[0].time;

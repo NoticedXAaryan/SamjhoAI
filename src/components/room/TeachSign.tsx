@@ -12,6 +12,8 @@ import { MAX_PHRASE_LENGTH } from '@/shared/gestures';
 import { HandPreview } from './HandPreview';
 
 const RECORD_MS = 2_500;
+/** A slow computer is given longer, up to twice as long, to see enough of the sign. */
+const ENOUGH_READINGS = 8;
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Learns a sign from a few recordings of it. */
@@ -34,6 +36,7 @@ export function TeachSign({ signs }: { signs: HandSigns }) {
     const readings: Reading[] = [];
     const stop = watch((reading) => readings.push(reading));
     await wait(RECORD_MS);
+    for (let extra = 0; extra < RECORD_MS && readings.length < ENOUGH_READINGS && !gone.current; extra += 100) await wait(100);
     stop();
     return readings;
   }

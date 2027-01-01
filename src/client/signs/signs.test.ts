@@ -27,15 +27,17 @@ interface Performance {
   /** Another hand, moving the opposite way. */
   other?: Photo;
   left?: boolean;
+  /** Milliseconds between readings. */
+  tick?: number;
 }
 
 const flip = (hand: Hand): Hand => ({ side: 'left', points: hand.points.map((point) => ({ ...point, x: 1.5 - point.x })) });
 
 /** Half a second of rest, the movement, and half a second of rest. */
-function perform({ photo, path = () => ({}), takes = 1_200, seed = 1, other, left }: Performance, start = 0): Reading[] {
+function perform({ photo, path = () => ({}), takes = 1_200, seed = 1, other, left, tick = TICK_MS }: Performance, start = 0): Reading[] {
   const noise = jitter(seed);
   const readings: Reading[] = [];
-  for (let time = 0; time <= takes + 1_000; time += TICK_MS) {
+  for (let time = 0; time <= takes + 1_000; time += tick) {
     const place = path(Math.min(1, Math.max(0, (time - 500) / takes)));
     const hands = [handFrom(photo, place)];
     if (other) hands.push(flip(handFrom(other, place)));
@@ -112,6 +114,22 @@ describe('taught signs', () => {
   it('recognises signs made one after another', () => {
     expect(sentBy(signs, { photo: 'fist', path: across }, { photo: 'fist', path: across }, { photo: 'victory' }))
       .toEqual(['fist across', 'fist across', 'victory']);
+  });
+});
+
+describe('on a slow computer', () => {
+  const slow = { photo: 'fist', path: across, tick: 550 } as const;
+
+  it('still learns a sign, and recognises it', () => {
+    const sign = teach('slow', slow);
+    expect(sentBy([sign], slow)).toEqual(['slow']);
+    expect(sentBy(signs, slow)).toEqual(['fist across']);
+  });
+
+  it('does not invent the movement of a hand that was out of view', () => {
+    const hidden = perform({ photo: 'fist', path: across })
+      .map((reading) => (reading.time > 700 && reading.time < 1_500 ? { ...reading, hands: [] } : reading));
+    expect(learn([hidden, hidden, hidden])).toHaveProperty('problem', expect.stringContaining('not in view'));
   });
 });
 
